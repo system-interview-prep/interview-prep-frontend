@@ -5,6 +5,12 @@ const BACKEND_ORIGIN = process.env.BACKEND_ORIGIN || "http://localhost:5000";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  experimental: {
+    // The /backend rewrite proxy hangs up after 30 s by default; building an
+    // interview plan (LLM calls) can take longer, and the room then closes the
+    // new session as TECHNICAL_FAILURE.
+    proxyTimeout: 180_000,
+  },
   // Socket.IO gọi "/socket.io/?EIO=4..." — không để Next redirect bỏ dấu "/" cuối.
   skipTrailingSlashRedirect: true,
   async rewrites() {
