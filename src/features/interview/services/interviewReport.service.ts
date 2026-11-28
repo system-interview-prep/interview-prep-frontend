@@ -76,6 +76,8 @@ export interface EvaluationReport {
   redFlags?: string[];
   evaluated_at?: string;
   evaluatedAt?: string;
+  /** Camera feedback, beside (never inside) the answer scores; see vision/assessment.ts. */
+  vision_assessment?: unknown;
 }
 
 export interface SessionReflection {

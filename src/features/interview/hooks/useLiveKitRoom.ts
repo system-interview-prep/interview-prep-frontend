@@ -15,6 +15,7 @@ import { INTERVIEW_MICROPHONE_OPTIONS } from '@/lib/livekitAudio';
 import { normalizeVoiceTranscript, reconcileVoiceTranscript } from '../utils/voiceLanguage';
 import { voiceTransportHealthMessage } from '../utils/voiceTransportHealth';
 import { OBSERVER_TOPIC, parseObserverNotice } from '../utils/observerNotice';
+import { VISION_TOPIC } from '../vision/types';
 
 type LiveKitTokenResponse = {
   serverUrl: string;
@@ -98,11 +99,14 @@ export function useLiveKitRoom({
   sessionId,
   locale,
   cameraOnStart = false,
+  forceCamera = false,
   onAbortRequested,
 }: {
   sessionId: string;
   locale: string;
   cameraOnStart?: boolean;
+  /** Camera feedback requires the camera: ignore the auto-camera setting. */
+  forceCamera?: boolean;
   /** The candidate asked to stop; the room shows the end-interview dialog. */
   onAbortRequested?: () => void;
 }) {
@@ -133,6 +137,8 @@ export function useLiveKitRoom({
   const [speechOutputError, setSpeechOutputError] = useState<string | null>(null);
   const [terminalEvent, setTerminalEvent] = useState<LiveKitTerminalEvent | null>(null);
   const [turnState, setTurnState] = useState<LiveKitTurnState | null>(null);
+  // The agent started the closing line (`interview.closing`): camera feedback's closing window.
+  const [closing, setClosing] = useState(false);
   const [lastUserActivityAt, setLastUserActivityAt] = useState<number | null>(null);
   // When an admin last joined the room as a hidden listener (intervia.observer).
   const [observedAt, setObservedAt] = useState<number | null>(null);
@@ -178,6 +184,7 @@ export function useLiveKitRoom({
     setSpeechOutputError(null);
     setTerminalEvent(null);
     setTurnState(null);
+    setClosing(false);
     setStatus('connecting');
     intentionalDisconnectRef.current = false;
     seenTranscriptIdsRef.current.clear();
@@ -370,6 +377,10 @@ export function useLiveKitRoom({
           }
           return;
         }
+        if (event.type === 'interview.closing') {
+          setClosing(true);
+          return;
+        }
         if (event.type === 'interview.abort.requested') {
           // Core's CONFIRM_ABORT ("dừng", "kết thúc"), relayed by the agent.
           onAbortRequestedRef.current?.();
@@ -399,7 +410,7 @@ export function useLiveKitRoom({
 
     try {
       let autoCameraEnabled = cameraOnStart;
-      if (cameraOnStart) {
+      if (cameraOnStart && !forceCamera) {
         try {
           const { data } = await userApi.getSettings();
           autoCameraEnabled = data.autoCameraWebRTC;
@@ -461,7 +472,14 @@ export function useLiveKitRoom({
       setStatus('error');
       setError(errorMessage(connectionError));
     }
-  }, [cameraOnStart, clearRemoteAudio, locale, sessionId, status]);
+  }, [cameraOnStart, clearRemoteAudio, forceCamera, locale, sessionId, status]);
+
+  /** Camera feedback features for the agent; numbers only, never images. */
+  const publishVisionData = useCallback(async (payload: Uint8Array) => {
+    const room = roomRef.current;
+    if (!room) throw new Error('room not connected');
+    await room.localParticipant.publishData(payload, { reliable: true, topic: VISION_TOPIC });
+  }, []);
 
   /** "Xong" submits the buffered answer now; "Nhắc lại" replays the question. */
   const sendAnswerCommand = useCallback(async (type: LiveKitAnswerCommand) => {
@@ -539,6 +557,8 @@ export function useLiveKitRoom({
     setMicrophoneEnabled,
     toggleCamera,
     sendAnswerCommand,
+    publishVisionData,
+    closing,
     localVideoRef,
     remoteAudioContainerRef,
     transcript,

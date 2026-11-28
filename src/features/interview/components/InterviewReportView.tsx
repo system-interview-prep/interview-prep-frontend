@@ -34,6 +34,8 @@ import type { EvaluationReport, TurnEvaluation } from '../services/interviewRepo
 import type { ChatMessage } from '../services/interviewChat.service';
 import type { InterviewRuntimeSession } from '../services/interviewRuntime.service';
 import { endReasonKey, getStageLabel } from './ChatInterviewProgress';
+import { readVisionAssessment } from '../vision/assessment';
+import { VisionAssessmentCard } from '../vision/VisionAssessmentCard';
 import {
   LEVEL_LABEL_KEY,
   calibrate,
@@ -214,6 +216,7 @@ export const InterviewReportView: React.FC<InterviewReportViewProps> = ({
   const redFlags = report.red_flags ?? report.redFlags ?? [];
   const rawCompetencies = report.competency_scores ?? report.competencyScores ?? [];
   const rawTurns = useMemo(() => report.turn_evaluations ?? report.turnEvaluations ?? [], [report]);
+  const visionAssessment = readVisionAssessment(report.vision_assessment);
 
   const competencyScores = useMemo(() => {
     return rawCompetencies.map((c) => ({
@@ -785,6 +788,7 @@ export const InterviewReportView: React.FC<InterviewReportViewProps> = ({
                 </div>
               </button>
             </div>
+            {visionAssessment ? <VisionAssessmentCard assessment={visionAssessment} /> : null}
           </div>
 
           {/* =========================================================================

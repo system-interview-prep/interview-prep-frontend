@@ -30,6 +30,10 @@ import { getStageLabel } from './ChatInterviewProgress';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n/format';
 import { noResponsePauseDeadline } from '../utils/noResponsePause';
+import { isInterviewVisionEnabled } from '../vision/config';
+import { useInterviewVision } from '../vision/useInterviewVision';
+import type { VisionSetup } from '../vision/useVisionPreflight';
+import { VisionPreflightCard } from '../vision/VisionPreflightCard';
 
 export default function LiveKitInterviewRoom({
   sessionId,
@@ -65,6 +69,9 @@ export default function LiveKitInterviewRoom({
   // True when the dialog was opened by the candidate saying "dừng", not by the
   // End button: choosing to continue then replays the interrupted question.
   const [spokenAbort, setSpokenAbort] = useState(false);
+  // Camera feedback: a video interview starts only after the camera preflight.
+  const visionEnabled = mode === 'video' && isInterviewVisionEnabled();
+  const [visionSetup, setVisionSetup] = useState<VisionSetup | null>(null);
   const {
     connect,
     disconnect,
@@ -72,6 +79,8 @@ export default function LiveKitInterviewRoom({
     setMicrophoneEnabled,
     toggleCamera,
     sendAnswerCommand,
+    publishVisionData,
+    closing,
     localVideoRef,
     remoteAudioContainerRef,
     transcript,
@@ -94,6 +103,7 @@ export default function LiveKitInterviewRoom({
     sessionId,
     locale,
     cameraOnStart: mode === 'video',
+    forceCamera: visionEnabled,
     onAbortRequested: () => {
       setSpokenAbort(true);
       setShowEndModal(true);
@@ -124,6 +134,17 @@ export default function LiveKitInterviewRoom({
   const barStatus = sttDown ? { label: t('room.voice.status.unheard'), tone: 'error' as const } : currentStatus;
 
   const currentQuestionKey = progress?.question?.startedAt ?? null;
+
+  const vision = useInterviewVision({
+    enabled: visionEnabled,
+    active: isConnected && !terminalEvent,
+    setup: visionSetup,
+    videoRef: localVideoRef,
+    cameraEnabled,
+    signals: { closing, userSpeaking: isUserSpeaking, agentSpeaking: isAgentSpeaking, turnState },
+    turnId: currentQuestionKey,
+    publish: publishVisionData,
+  });
   const pauseDeadline = noResponsePauseDeadline(currentQuestionKey, lastUserActivityAt);
   const dismissedForCurrentQuestion = Boolean(
     currentQuestionKey && dismissedPause?.questionKey === currentQuestionKey &&
@@ -208,14 +229,17 @@ export default function LiveKitInterviewRoom({
       ? 'thinking'
       : 'listening';
 
+  // Camera features still buffered must reach the agent before the room closes.
+  const { flush: flushVision } = vision;
+
   useEffect(() => {
     if (!terminalEvent) return;
     let active = true;
-    void disconnect().finally(() => {
+    void flushVision().then(disconnect).finally(() => {
       if (active) router.replace(`/interview/results/${encodeURIComponent(sessionId)}`);
     });
     return () => { active = false; };
-  }, [disconnect, router, sessionId, terminalEvent]);
+  }, [disconnect, flushVision, router, sessionId, terminalEvent]);
 
   useEffect(() => {
     // The data packet is reliable, but the candidate can still reconnect or
@@ -223,11 +247,11 @@ export default function LiveKitInterviewRoom({
     // of truth, so never leave a completed media session stranded in-room.
     if (!progress?.isClosed || terminalEvent) return;
     let active = true;
-    void disconnect().finally(() => {
+    void flushVision().then(disconnect).finally(() => {
       if (active) router.replace(`/interview/results/${encodeURIComponent(sessionId)}`);
     });
     return () => { active = false; };
-  }, [disconnect, progress?.isClosed, router, sessionId, terminalEvent]);
+  }, [disconnect, flushVision, progress?.isClosed, router, sessionId, terminalEvent]);
 
   const endRoom = async (reason: 'USER_ENDED' | 'TECHNICAL_FAILURE' = 'USER_ENDED') => {
     if (isEnding) return;
@@ -243,6 +267,7 @@ export default function LiveKitInterviewRoom({
       setIsEnding(false);
       return;
     }
+    await flushVision();
     await disconnect().catch(() => undefined);
     router.push(`/interview/results/${encodeURIComponent(sessionId)}`);
   };
@@ -255,10 +280,24 @@ export default function LiveKitInterviewRoom({
   };
 
   const showObserved = Boolean(observedAt && isConnected && observedAt !== dismissedObservedAt);
+  const visionAlert =
+    visionEnabled && isConnected && !terminalEvent && vision.presence !== 'ok' ? (
+      vision.presence === 'paused' ? (
+        <StageAlert
+          title={t('vision.presence.pausedTitle')}
+          message={cameraEnabled ? t('vision.presence.paused') : t('vision.presence.cameraOff')}
+          action={{ label: t('vision.presence.resume'), onClick: vision.resumeScoring }}
+        />
+      ) : (
+        <StageAlert message={cameraEnabled ? t('vision.presence.warn') : t('vision.presence.cameraOff')} />
+      )
+    ) : null;
   const stageAlerts =
-    sttDown || (speechOutputError && isConnected) || (livekitError && isConnected) || endError || showObserved ? (
+    sttDown || (speechOutputError && isConnected) || (livekitError && isConnected) || endError || showObserved ||
+    visionAlert ? (
       <>
         {showObserved ? <ObserverNotice onDismiss={() => setDismissedObservedAt(observedAt)} /> : null}
+        {visionAlert}
         {sttDown && transportError ? (
           <StageAlert
             title={t('room.voice.sttDown.title')}
@@ -472,7 +511,16 @@ export default function LiveKitInterviewRoom({
           </div>
 
           {!isConnected && !terminalEvent && !progress?.isClosed ? (
-            <PreJoinCard mode={mode} status={status} error={livekitError} onConnect={() => void connect()} />
+            visionEnabled && !visionSetup ? (
+              <VisionPreflightCard
+                onReady={(setup) => {
+                  setVisionSetup(setup);
+                  void connect();
+                }}
+              />
+            ) : (
+              <PreJoinCard mode={mode} status={status} error={livekitError} onConnect={() => void connect()} />
+            )
           ) : null}
         </section>
         <TranscriptPanel

@@ -18,6 +18,7 @@ import { adminUiQbVi } from "./dicts/admin-ui-qb.dict";
 import { adminUiMiscVi } from "./dicts/admin-ui-misc.dict";
 import { reportEn, reportVi } from "./dicts/report.dict";
 import { roomEn, roomVi } from "./dicts/room.dict";
+import { visionEn, visionVi } from "./dicts/vision.dict";
 import { fixInterviewEn, fixInterviewVi } from "./dicts/fix-interview.dict";
 import { fixAppEn, fixAppVi } from "./dicts/fix-app.dict";
 import { settingsHelpEn, settingsHelpVi } from "./dicts/settings-help.dict";
@@ -131,6 +132,7 @@ const en: Dict = {
   "pricing.demoBanner": "Demo: payments are not open and plan limits are not enforced yet.",
   ...adminEn,
   ...roomEn,
+  ...visionEn,
   ...reportEn,
   ...fitEn,
   ...uxMarketingEn,
@@ -2410,6 +2412,7 @@ const vi: Dict = {
   "pricing.demoBanner": "Bản demo: chưa mở thanh toán và chưa áp dụng giới hạn theo gói.",
   ...adminVi,
   ...roomVi,
+  ...visionVi,
   ...reportVi,
   ...fitVi,
   ...uxMarketingVi,
