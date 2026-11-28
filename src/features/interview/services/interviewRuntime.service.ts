@@ -150,6 +150,8 @@ export type InterviewRuntimeSession = {
   /** List endpoint only: latest overall score (0–10), null when not evaluated. */
   overallScore?: number | null;
   evaluatedAt?: string | null;
+  /** List endpoint only: where background grading stands (NONE · PENDING · GRADED · FAILED · NOT_GRADABLE). */
+  evaluationStatus?: "NONE" | "PENDING" | "GRADED" | "FAILED" | "NOT_GRADABLE";
   /** List endpoint only: competency scores of that evaluation; absent on older backends. */
   competencyScores?: Array<{ competency: string; score: number; weight?: number }>;
   totalTurns?: number;

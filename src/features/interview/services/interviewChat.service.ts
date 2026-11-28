@@ -137,6 +137,8 @@ export type ChatPresenceResponse = {
   open: boolean;
   /** When the candidate had left the room (page closed), if they just came back. */
   awaySince: string | null;
+  /** Seconds the interview clock stood still on this return (startedAt moved by as much); 0 when not away. */
+  pausedSeconds?: number;
   /** Minutes away after which the interview is closed as CANDIDATE_LEFT. */
   graceMinutes: number;
 };

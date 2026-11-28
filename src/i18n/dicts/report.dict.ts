@@ -97,7 +97,21 @@ export const reportEn: Record<string, string> = {
   "report.page.evaluating": "Grading your interview…",
   "report.page.loading": "Loading report…",
   "report.page.evaluatingBody":
-    "AI is grading each answer against the question's rubric; this usually takes 20–60 seconds. Your answers are saved; if you leave, you can reopen the report from the dashboard.",
+    "AI is grading each answer against the question's rubric; this usually takes 1–3 minutes.",
+  "report.page.waiting.canLeave":
+    "You can leave this page. When grading is done, the bell will notify you and the report opens from History.",
+  "report.page.waiting.retryAt": "The grader is busy right now. It will try again automatically at {time}.",
+  "report.page.waiting.long": "Grading is taking longer than usual. You can wait, or ask for it to run now.",
+  "report.page.waiting.gradeNow": "Grade now",
+  "report.page.err.failed.title": "Couldn't grade this interview",
+  "report.page.err.failed.body":
+    "The system tried several times and couldn't produce a report. The team has been notified. You can ask for another attempt.",
+  "report.page.noReport.notGradable.nothing.title": "Nothing to grade in this session",
+  "report.page.noReport.notGradable.nothing.body":
+    "The interview ended before any main question was answered, so there is no report. You can start a new session.",
+  "report.page.noReport.notGradable.unreadable.title": "The recording couldn't be read",
+  "report.page.noReport.notGradable.unreadable.body":
+    "The transcript of your answers was unreadable (an audio or speech-recognition problem), so this session couldn't be graded. You can try grading again or start a new session.",
   "report.page.regrade": "Grade again",
   "report.page.reload": "Reload",
   "report.page.backToRoom": "Back to the interview room",
@@ -238,7 +252,21 @@ export const reportVi: Record<string, string> = {
   "report.page.evaluating": "Đang chấm buổi phỏng vấn…",
   "report.page.loading": "Đang tải báo cáo…",
   "report.page.evaluatingBody":
-    "AI đang chấm từng câu trả lời theo rubric của câu hỏi, thường mất 20–60 giây. Câu trả lời của bạn đã được lưu; nếu rời trang, bạn có thể mở lại báo cáo từ bảng điều khiển.",
+    "AI đang chấm từng câu trả lời theo rubric của câu hỏi, thường mất 1–3 phút.",
+  "report.page.waiting.canLeave":
+    "Bạn có thể rời trang này. Khi chấm xong, chuông thông báo sẽ báo cho bạn và báo cáo mở được từ Lịch sử.",
+  "report.page.waiting.retryAt": "Bộ chấm điểm đang bận. Hệ thống sẽ tự thử lại lúc {time}.",
+  "report.page.waiting.long": "Việc chấm đang lâu hơn bình thường. Bạn có thể chờ thêm, hoặc yêu cầu chấm ngay.",
+  "report.page.waiting.gradeNow": "Chấm ngay",
+  "report.page.err.failed.title": "Chưa chấm được buổi phỏng vấn",
+  "report.page.err.failed.body":
+    "Hệ thống đã thử nhiều lần nhưng chưa tạo được báo cáo. Đội ngũ kỹ thuật đã được báo. Bạn có thể yêu cầu chấm lại.",
+  "report.page.noReport.notGradable.nothing.title": "Buổi này chưa có gì để chấm",
+  "report.page.noReport.notGradable.nothing.body":
+    "Buổi phỏng vấn kết thúc trước khi có câu hỏi chính nào được trả lời, nên không có báo cáo. Bạn có thể bắt đầu một buổi mới.",
+  "report.page.noReport.notGradable.unreadable.title": "Bản ghi âm không đọc được",
+  "report.page.noReport.notGradable.unreadable.body":
+    "Bản chép các câu trả lời của bạn không đọc được (lỗi âm thanh hoặc nhận dạng giọng nói), nên buổi này không chấm được. Bạn có thể thử chấm lại hoặc bắt đầu một buổi mới.",
   "report.page.regrade": "Chấm lại",
   "report.page.reload": "Tải lại",
   "report.page.backToRoom": "Quay lại phòng phỏng vấn",

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Camera, CameraOff, Mic, MicOff, PhoneOff, VideoOff } from 'lucide-react';
 import { AbortConfirmationModal } from '@/components/interview/AbortConfirmationModal';
 import { ConfirmDialog } from '@components/shared/ConfirmDialog';
+import { CANDIDATE_LEFT_GRACE_MINUTES } from '../hooks/useChatPresence';
 import { useLiveKitRoom } from '../hooks/useLiveKitRoom';
 import { useRuntimeProgress } from '../hooks/useRuntimeProgress';
 import { interviewChatApi } from '../services/interviewChat.service';
@@ -545,8 +546,7 @@ export default function LiveKitInterviewRoom({
       <ConfirmDialog
         open={showLeaveConfirm}
         title={t('room.common.leaveConfirmTitle')}
-        // Same grace period as the backend session reaper (CANDIDATE_LEFT_GRACE_MINUTES).
-        body={fmt(t('room.common.leaveConfirmBody'), { n: 5 })}
+        body={fmt(t('room.common.leaveConfirmBody'), { n: CANDIDATE_LEFT_GRACE_MINUTES })}
         confirmLabel={t('room.common.leaveConfirm')}
         cancelLabel={t('room.common.continueInterview')}
         onConfirm={leaveRoom}

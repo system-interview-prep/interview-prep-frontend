@@ -1,4 +1,7 @@
 import apiClient from "@/lib/apiClient";
+import type { EvaluationStatus } from "../reportPolling";
+
+export type { EvaluationStatus } from "../reportPolling";
 
 export interface StarAnalysis {
   situation?: string;
@@ -115,10 +118,28 @@ export const interviewReportApi = {
     return res.data;
   },
 
-  evaluateSession: async (sessionId: string): Promise<EvaluationReport> => {
-    const res = await apiClient.post<EvaluationReport>(
-      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluate`
+  /** Where background grading stands (reportPolling.ts); never the report itself. */
+  getEvaluationStatus: async (sessionId: string): Promise<EvaluationStatus> => {
+    const res = await apiClient.get<EvaluationStatus>(
+      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluation/status`
     );
     return res.data;
   },
+
+  /**
+   * Ask for the report. 200 carries a report that already exists; 202 means
+   * grading was queued on the worker and carries its status. `inline` grades
+   * inside the request (the page's "grade now" after a long wait).
+   */
+  evaluateSession: async (sessionId: string, options: { inline?: boolean } = {}): Promise<EvaluateResult> => {
+    const res = await apiClient.post<EvaluationReport | EvaluationStatus>(
+      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluate${options.inline ? "?inline=1" : ""}`
+    );
+    if (res.status === 202) return { kind: "status", status: res.data as EvaluationStatus };
+    return { kind: "report", report: res.data as EvaluationReport };
+  },
 };
+
+export type EvaluateResult =
+  | { kind: "report"; report: EvaluationReport }
+  | { kind: "status"; status: EvaluationStatus };
