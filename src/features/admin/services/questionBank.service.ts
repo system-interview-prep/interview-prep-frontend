@@ -60,6 +60,8 @@ export type QuestionDetail = QuestionBankItem & {
   /** What the signed-in person may do, and why not (question_bank/permissions.py). */
   actions?: Record<QuestionAction, ActionPermission>;
   reviewTypes?: string[];
+  /** Items a person confirms before approving or verifying (Core: trust.REVIEW_CHECKLIST). */
+  reviewChecklist?: string[];
   rubric: {
     rubricVersionId: string; stableKey: string; version: string; minimumCoverage: number; approved: boolean;
     criteria: Array<{
@@ -80,6 +82,8 @@ export type ActionPermission = { allowed: boolean; reason: string | null };
 export type QuestionReviewEntry = {
   id: string; reviewerId: string; reviewer: string | null; reviewType: string;
   decision: string; comment: string | null; reviewedAt: string | null;
+  /** Checklist items the reviewer left unticked. */
+  unconfirmed?: string[];
 };
 export type WorkBucket = "drafts" | "changes" | "review" | "approve";
 export type WorkSummary = { buckets: Partial<Record<WorkBucket, number>>; generatedInReview: number; /** Approved questions nobody reviewed. */ unverified?: number; roles: string[] };
@@ -123,14 +127,14 @@ export const questionBankApi = {
     api.patch<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}`, payload),
   submit: (questionVersionId: string) =>
     api.post<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/submit`),
-  review: (questionVersionId: string, decision: ReviewDecision, comment?: string, reviewType = "CONTENT") =>
-    api.post<{ reviewId: string; decision: ReviewDecision }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/reviews`, { reviewType, decision, comment }),
+  review: (questionVersionId: string, decision: ReviewDecision, comment?: string, reviewType = "CONTENT", checklist: Record<string, boolean> = {}) =>
+    api.post<{ reviewId: string; decision: ReviewDecision }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/reviews`, { reviewType, decision, comment, checklist }),
   workSummary: () => api.get<WorkSummary>("/admin/question-bank/questions/work-summary"),
   approve: (questionVersionId: string, approvalPolicyVersion = "qb-approval-v1") =>
     api.post<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/approve`, { approvalPolicyVersion }),
   /** A person vouches for an approved version nobody reviewed (the seeded bank). */
-  verify: (questionVersionId: string, comment?: string) =>
-    api.post<{ reviewId: string; trust: QuestionTrust }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/verify`, { comment }),
+  verify: (questionVersionId: string, comment?: string, checklist: Record<string, boolean> = {}) =>
+    api.post<{ reviewId: string; trust: QuestionTrust }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/verify`, { comment, checklist }),
   difficultyGuide: (locale = "vi-VN") =>
     api.get<{ version: string; levels: DifficultyLevel[]; calibrationMinSample: number }>("/admin/question-bank/difficulty-guide", { params: { locale } }),
   createDraft: (payload: CreateQuestionDraftPayload) =>

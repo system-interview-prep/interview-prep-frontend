@@ -76,6 +76,7 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
   const rubricDraftVersionId = useRef<string | null>(null);
   const [comment, setComment] = useState("");
   const [reviewType, setReviewType] = useState("CONTENT");
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     try {
@@ -119,7 +120,13 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
     .filter((p) => !p.allowed && actionVisible(p))
     .map((p) => t(`adminRoles.reason.${p.reason}`));
   const uniqueReasons = Array.from(new Set(reasons));
-  const review = (decision: ReviewDecision, success: string) => run(() => questionBankApi.review(versionId, decision, comment || undefined, reviewType), success);
+  // A person ticks every item before approving or verifying; a rejection keeps the unticked ones as its reason.
+  const checklistItems = question.reviewChecklist ?? [];
+  const checklist = Object.fromEntries(checklistItems.map((item) => [item, checked[item] === true]));
+  const confirmedCount = checklistItems.filter((item) => checklist[item]).length;
+  const allConfirmed = confirmedCount === checklistItems.length;
+  const showChecklist = checklistItems.length > 0 && (canReview || perm("verify").allowed);
+  const review = (decision: ReviewDecision, success: string) => run(() => questionBankApi.review(versionId, decision, comment || undefined, reviewType, checklist), success);
   const reviewTypes = question.reviewTypes ?? ["CONTENT"];
   const named = (key: string, fallback: string) => { const text = t(key); return text && text !== key ? text : fallback; };
   const attachRubric = () => {
@@ -190,13 +197,20 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
         <label className="block text-xs font-semibold">{t("adminRoles.reviewType")}<select className="mt-1 w-full rounded-xl border border-[#DCE4F3] p-2 text-sm" value={reviewType} onChange={(e) => setReviewType(e.target.value)}>{reviewTypes.map((type) => <option key={type} value={type}>{named(`adminRoles.reviewTypeValue.${type}`, type)}</option>)}</select></label>
         <label className="block text-xs font-semibold">{t("fixAdmin.qd.reviewComment")}<input className="mt-1 w-full rounded-xl border border-[#DCE4F3] p-2 text-sm" value={comment} onChange={(e) => setComment(e.target.value)} /></label>
       </div>}
+      {showChecklist && <fieldset className="space-y-1.5 rounded-xl border border-[#EAEFF8] p-3">
+        <legend className="px-1 text-xs font-semibold">{fmt(t("adminRoles.checklist.title"), { done: confirmedCount, total: checklistItems.length })}</legend>
+        {checklistItems.map((item) => <label key={item} className="flex items-start gap-2 text-xs">
+          <input type="checkbox" className="mt-0.5" disabled={busy} checked={checklist[item]} onChange={(e) => setChecked((current) => ({ ...current, [item]: e.target.checked }))} />
+          <span>{named(`adminRoles.checklist.${item}`, item)}</span>
+        </label>)}
+      </fieldset>}
       <div className="flex flex-wrap gap-2">
         {actionVisible(perm("submit")) && <button type="button" disabled={busy || !perm("submit").allowed} onClick={() => run(() => questionBankApi.submit(versionId), t("fixAdmin.qd.submitted"))} className={`${button} bg-[#204195] text-white`}>{t("fixAdmin.qd.submit")}</button>}
-        {actionVisible(perm("review")) && <button type="button" disabled={busy || !canReview} onClick={() => review("APPROVE", t("fixAdmin.qd.approveRecorded"))} className={`${button} border border-[#DCE4F3] text-[#14244B]`}>{t("fixAdmin.qd.reviewApprove")}</button>}
+        {actionVisible(perm("review")) && <button type="button" disabled={busy || !canReview || !allConfirmed} onClick={() => review("APPROVE", t("fixAdmin.qd.approveRecorded"))} className={`${button} border border-[#DCE4F3] text-[#14244B]`}>{t("fixAdmin.qd.reviewApprove")}</button>}
         {actionVisible(perm("review")) && <button type="button" disabled={busy || !canReview} onClick={() => review("REQUEST_CHANGES", t("fixAdmin.qd.changesRequested"))} className={`${button} border border-[#DCE4F3] text-[#14244B]`}>{t("fixAdmin.qd.reviewRequestChanges")}</button>}
         {actionVisible(perm("review")) && <button type="button" disabled={busy || !canReview} onClick={() => review("REJECT", t("adminRoles.rejected"))} className={`${button} border border-[#F3C9C9] text-[#C43B3B]`}>{t("adminRoles.reject")}</button>}
         {actionVisible(perm("approve")) && <button type="button" disabled={busy || !perm("approve").allowed} onClick={() => run(() => questionBankApi.approve(versionId), t("fixAdmin.qd.approved"))} className={`${button} bg-emerald-600 text-white`}>{t("fixAdmin.qd.finalApprove")}</button>}
-        {actionVisible(perm("verify")) && <button type="button" disabled={busy || !perm("verify").allowed} onClick={() => run(() => questionBankApi.verify(versionId, comment || undefined), t("adminRoles.verified"))} className={`${button} bg-emerald-600 text-white`}>{t("adminRoles.verify")}</button>}
+        {actionVisible(perm("verify")) && <button type="button" disabled={busy || !perm("verify").allowed || !allConfirmed} onClick={() => run(() => questionBankApi.verify(versionId, comment || undefined, checklist), t("adminRoles.verified"))} className={`${button} bg-emerald-600 text-white`}>{t("adminRoles.verify")}</button>}
         {actionVisible(perm("revise")) && <button type="button" disabled={busy || !perm("revise").allowed} onClick={() => run(() => questionBankApi.revise(versionId), t("fixAdmin.qd.revisionCreated"))} className={`${button} border border-[#DCE4F3] text-[#14244B]`}>{t("fixAdmin.qd.createRevision")}</button>}
       </div>
       {uniqueReasons.length > 0 && <ul className="space-y-1 text-xs text-[#8A5A00]">{uniqueReasons.map((reason) => <li key={reason}>• {reason}</li>)}</ul>}
@@ -208,6 +222,7 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
       {(question.reviews ?? []).length === 0 ? <p className="text-xs text-[#607096]">{t("adminRoles.historyEmpty")}</p> : <ol className="divide-y divide-[#EAEFF8] rounded-xl border border-[#EAEFF8]">
         {(question.reviews ?? []).map((entry) => <li key={entry.id} className="min-w-0 space-y-0.5 p-3 text-xs">
           <p><span className="font-semibold">{entry.reviewer || entry.reviewerId}</span> · {named(`adminRoles.decision.${entry.decision}`, entry.decision)} · {named(`adminRoles.reviewTypeValue.${entry.reviewType}`, entry.reviewType)}{entry.reviewedAt ? ` · ${new Date(entry.reviewedAt).toLocaleString("vi-VN")}` : ""}</p>
+          {Boolean(entry.unconfirmed?.length) && <p className="text-[#8A5A00] [overflow-wrap:anywhere]">{t("adminRoles.checklist.unconfirmed")}: {entry.unconfirmed?.map((item) => named(`adminRoles.checklist.${item}`, item)).join("; ")}</p>}
           {entry.comment && <p className="text-[#607096] [overflow-wrap:anywhere]">{entry.comment}</p>}
         </li>)}
       </ol>}
