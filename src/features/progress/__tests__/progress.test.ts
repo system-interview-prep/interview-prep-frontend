@@ -215,8 +215,9 @@ describe("ready for a real interview: rounds, gaps, practice (research 20/10)", 
     expect(nextRound(job)?.area).toBe("infra");
     expect(nextRound({ ...job, rounds: [round("project", "ready", 7.5)] })).toBeNull();
     expect(practiceHref("job-be", "cv-1", "infra")).toBe("/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=infra");
-    // Project and teamwork questions are in every session: no focus parameter.
-    expect(practiceHref("job-be", "cv-1", "project")).toBe("/interview/cv-score?candidateId=cv-1&jobId=job-be");
+    // Since 11/11 every area is passed as focus; whether a round can be focused
+    // on is the backend's `round.focusable` flag, which nextRound already honours.
+    expect(practiceHref("job-be", "cv-1", "project")).toBe("/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=project");
     expect(practiceHref(null, null, "data")).toBe("/interview/select");
   });
 
@@ -380,7 +381,7 @@ describe("progress page v2: ladder, week, records, timeline (research 24/10)", (
       "/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=data&reask=redis&reaskSkill=Redis&reaskQuestionVersionId=qv-123",
     );
     expect(practiceHref("job-be", "cv-1", "project", { conceptId: "label:kể dự án", skill: "Dự án" })).toBe(
-      "/interview/cv-score?candidateId=cv-1&jobId=job-be",
+      "/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=project",
     );
   });
 });
