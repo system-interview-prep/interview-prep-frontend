@@ -53,6 +53,8 @@ export type QuestionDetail = QuestionBankItem & {
   currentVersion: QuestionBankItem["currentVersion"] & {
     objective: string; createdBy: string; thinkingSeconds: number; hardAnswerSeconds: number;
     createdByName?: string | null;
+    /** Where the question was written from: links, or a citation when there is no link. */
+    sourceRefs?: string[];
   };
   approvedVersionId: string | null;
   /** Review history of the current version, oldest first. */
@@ -74,6 +76,7 @@ export type QuestionDetail = QuestionBankItem & {
 export type UpdateDraftPayload = Partial<{
   canonicalText: string; objective: string; questionType: string; difficultyBand: string;
   thinkingSeconds: number; softAnswerSeconds: number; hardAnswerSeconds: number; changeSummary: string;
+  sourceRefs: string[];
 }>;
 
 export type ReviewDecision = "APPROVE" | "REQUEST_CHANGES" | "REJECT";

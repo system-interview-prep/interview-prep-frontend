@@ -149,6 +149,7 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
       <p className="text-base font-semibold break-words [overflow-wrap:anywhere]">{version.localizedText || version.canonicalText}</p>
       {version.localizedText && <p className="text-xs break-words text-[#607096] [overflow-wrap:anywhere]"><span className="font-semibold">{fmt(t("adminRoles.originalText"), { locale: version.canonicalLocale })}:</span> {version.canonicalText}</p>}
       <p className="break-words text-[#607096] [overflow-wrap:anywhere]"><span className="font-semibold text-[#14244B]">{t("fixAdmin.qd.objective")}:</span> {version.objective}</p>
+      {!editable && <SourceList refs={version.sourceRefs ?? []} />}
       <p className="text-xs text-[#607096]">{t("adminRoles.author")}: <span className="font-semibold text-[#14244B]">{version.generated ? t("adminRoles.authorAi") : version.createdByName || version.createdBy}</span></p>
       <p className="text-xs text-[#607096]">v{version.version} · {label("type", version.questionType)} · {label("difficulty", version.difficultyBand)} · {version.canonicalLocale} · {fmt(t("fixAdmin.qd.softMeta"), { n: version.softAnswerSeconds })}</p>
       {!editable && <DifficultyHint band={version.difficultyBand} />}
@@ -230,11 +231,23 @@ export default function AdminQuestionDetailClient({ questionId }: { questionId: 
   </div>;
 }
 
+/** A reference that is a link opens in a new tab; a citation without a link is shown as text. */
+function SourceList({ refs }: { refs: string[] }) {
+  const { t } = useLanguage();
+  if (refs.length === 0) return null;
+  return <div className="space-y-1">
+    <p className="text-xs font-semibold text-[#607096]">{t("fixAdmin.qd.sources")}</p>
+    <ul className="space-y-1 text-xs">{refs.map((ref) => <li key={ref} className="[overflow-wrap:anywhere]">
+      {/^https?:\/\//i.test(ref) ? <a href={ref} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#204195] hover:underline">{ref}</a> : <span className="text-[#14244B]">{ref}</span>}
+    </li>)}</ul>
+  </div>;
+}
+
 function DraftEditor({ version, busy, onSave }: { version: QuestionDetail["currentVersion"]; busy: boolean; onSave: (payload: UpdateDraftPayload) => void }) {
   const [form, setForm] = useState({
     canonicalText: version.canonicalText, objective: version.objective, questionType: version.questionType,
     difficultyBand: version.difficultyBand, thinking: String(version.thinkingSeconds), soft: String(version.softAnswerSeconds),
-    hard: String(version.hardAnswerSeconds),
+    hard: String(version.hardAnswerSeconds), sources: (version.sourceRefs ?? []).join("\n"),
   });
   const { t } = useLanguage();
   const label = useEnumLabel();
@@ -244,11 +257,13 @@ function DraftEditor({ version, busy, onSave }: { version: QuestionDetail["curre
     canonicalText: form.canonicalText, objective: form.objective, questionType: form.questionType,
     difficultyBand: form.difficultyBand, thinkingSeconds: Number(form.thinking),
     softAnswerSeconds: Number(form.soft), hardAnswerSeconds: Number(form.hard),
+    sourceRefs: form.sources.split("\n").map((line) => line.trim()).filter(Boolean),
   });
   return <div className="space-y-3 border-t border-[#DCE4F3] pt-4">
     <h3 className="font-bold">{t("fixAdmin.qd.editDraft")}</h3>
     <label className="block text-xs font-semibold">{t("fixAdmin.qd.canonicalText")}<textarea className={input} rows={3} value={form.canonicalText} onChange={(e) => update("canonicalText", e.target.value)} /></label>
     <label className="block text-xs font-semibold">{t("fixAdmin.qd.objective")}<textarea className={input} rows={2} value={form.objective} onChange={(e) => update("objective", e.target.value)} /></label>
+    <label className="block text-xs font-semibold">{t("fixAdmin.qd.sources")} <span className="font-normal text-[#607096]">({t("fixAdmin.qd.sourcesHint")})</span><textarea className={input} rows={3} value={form.sources} onChange={(e) => update("sources", e.target.value)} /></label>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <label className="block text-xs font-semibold">{t("fixAdmin.qd.type")}<select className={input} value={form.questionType} onChange={(e) => update("questionType", e.target.value)}>{QUESTION_TYPES.map((option) => <option key={option} value={option}>{label("type", option)}</option>)}</select></label>
       <label className="block text-xs font-semibold">{t("fixAdmin.qd.difficulty")}<select className={input} value={form.difficultyBand} onChange={(e) => update("difficultyBand", e.target.value)}>{DIFFICULTY_BANDS.map((option) => <option key={option} value={option}>{label("difficulty", option)}</option>)}</select></label>
