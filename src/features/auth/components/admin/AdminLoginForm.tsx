@@ -24,6 +24,9 @@ import {
 } from "@features/auth/services/auth.service";
 import { authApi } from "@lib/apiClient";
 
+/** Development convenience only: the email of a seeded demo admin, never a password. */
+const DEMO_ADMIN_EMAIL = process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL ?? "";
+
 export default function AdminLoginForm() {
   const { t } = useLanguage();
   const router = useRouter();
@@ -181,7 +184,7 @@ export default function AdminLoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={
-                    t("admin.login.emailPlaceholder") || "admin@intervia.io"
+                    t("admin.login.emailPlaceholder") || "ten@congty.vn"
                   }
                   disabled={loading}
                   aria-invalid={!!errorMessage}
@@ -242,13 +245,12 @@ export default function AdminLoginForm() {
             </button>
           </form>
 
-          {/* Demo Account Quick Fill - Only in non-production */}
-          {process.env.NODE_ENV !== "production" && (
+          {/* Demo account hint: development only, email only (never a password in the bundle). */}
+          {process.env.NODE_ENV !== "production" && DEMO_ADMIN_EMAIL && (
             <button
               type="button"
               onClick={() => {
-                setEmail("admin@intervia.io");
-                setPassword("Admin@123456");
+                setEmail(DEMO_ADMIN_EMAIL);
                 setDemoFilled(true);
               }}
               className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#DCE4F3] bg-[#F7F9FD] p-3.5 text-left transition-colors hover:border-[#204195]/35 hover:bg-[#EEF3FC] cursor-pointer"
@@ -258,10 +260,10 @@ export default function AdminLoginForm() {
                   {t("admin.login.demoTitle") || "Tài khoản demo"}
                 </p>
                 <p className="mt-0.5 font-mono text-[13px] font-semibold text-[#204195]">
-                  admin@intervia.io
+                  {DEMO_ADMIN_EMAIL}
                 </p>
                 <p className={`mt-1.5 text-[11px] font-medium ${demoFilled ? "text-[#287A4B]" : "text-[#607096]"}`}>
-                  {demoFilled ? (t("admin.login.demoFilled") || "✓ Đã điền tài khoản demo") : (t("admin.login.demoPrompt") || "Nhấn để tự động điền thông tin đăng nhập")}
+                  {demoFilled ? (t("admin.login.demoFilled") || "✓ Đã điền email demo") : (t("admin.login.demoPrompt") || "Nhấn để điền email demo; mật khẩu nhập tay")}
                 </p>
               </div>
             </button>
