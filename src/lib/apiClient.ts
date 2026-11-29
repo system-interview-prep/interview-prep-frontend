@@ -167,8 +167,17 @@ export type AdminOverviewData = {
     growth: string;
     status: 'optimized' | 'monitored';
   }>;
-  aiEngineStatus: string;
+  aiEngineStatus: string | null;
   updatedAt: string;
+  range?: { startDate: string; endDate: string };
+  granularity?: "hour" | "day" | "week";
+  previousPeriod?: {
+    totalCandidates: number;
+    totalSessions: number;
+    activeSessions: number;
+    completedSessions: number;
+    gradedSessions: number;
+  };
 };
 
 export type AdminSessionItem = {
@@ -255,12 +264,26 @@ export type AdminSessionPlan = {
 export const adminApi = {
   getSessionPlan: (sessionId: string) =>
     apiClient.get<{ success: boolean } & AdminSessionPlan>(`/admin/sessions/${encodeURIComponent(sessionId)}/plan`),
-  getOverview: () =>
-    apiClient.get<{ success: boolean; overview: AdminOverviewData }>('/admin/overview'),
-  getSessions: (params?: { mode?: string; search?: string; report?: string; limit?: number; offset?: number }) =>
-    apiClient.get<{ success: boolean; total: number; stats?: AdminSessionStats; sessions: AdminSessionItem[] }>('/admin/sessions', {
-      params,
-    }),
+  getOverview: (params?: {
+    start_date?: string;
+    end_date?: string;
+    job_profile_id?: string;
+    interview_mode?: "chat" | "voice" | "video";
+    signal?: AbortSignal;
+  }) => {
+    const { signal, ...query } = params ?? {};
+    return apiClient.get<{ success: boolean; overview: AdminOverviewData }>("/admin/overview", {
+      params: query,
+      signal,
+    });
+  },
+  getSessions: (params?: { mode?: string; search?: string; report?: string; start_date?: string; end_date?: string; job_profile_id?: string; limit?: number; offset?: number; signal?: AbortSignal }) => {
+    const { signal, ...query } = params ?? {};
+    return apiClient.get<{ success: boolean; total: number; stats?: AdminSessionStats; sessions: AdminSessionItem[] }>("/admin/sessions", {
+      params: query,
+      signal,
+    });
+  },
 };
 
 // ── CV Download API ───────────────────────────────────────────────────────────

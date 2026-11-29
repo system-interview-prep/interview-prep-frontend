@@ -257,6 +257,8 @@ export const adminOpsVi: Record<string, string> = {
   "adminOps.health.queue.cv": "Phân tích CV",
   "adminOps.health.queue.jd": "Phân tích JD",
   "adminOps.health.queue.matching": "Đối chiếu",
+  "adminOps.health.queue.interview_evaluation": "Chấm phiên phỏng vấn",
+  "adminOps.health.queue.celery_default": "Hàng đợi worker mặc định",
   "adminOps.health.queueMissing": "chưa tạo",
   "adminOps.health.checkedAt": "Kiểm tra lúc {time}.",
 
