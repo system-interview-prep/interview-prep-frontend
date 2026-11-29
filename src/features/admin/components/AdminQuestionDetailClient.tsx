@@ -19,7 +19,10 @@ const REVISABLE = new Set(["APPROVED", "CALIBRATED", "REJECTED"]);
 const IN_REVIEW = new Set(["IN_REVIEW", "PILOT_READY"]);
 // Reasons that only mean "this step is not for now" (wrong status or role): hide the button.
 const HIDDEN_REASONS = new Set(["no_role", "not_editable", "not_in_review", "not_finished", "not_approved", "already_reviewed"]);
-const copyRubricCriteria = (criteria: NonNullable<QuestionDetail["rubric"]>["criteria"]) => criteria.map((criterion) => ({
+const copyRubricCriteria = (criteria: Array<{
+  stableKey: string; name: string; description: string; weight: number; critical?: boolean;
+  anchors?: Array<{ level: 0 | 1 | 2 | 3; description: string }>;
+}>) => criteria.map((criterion) => ({
   ...criterion,
   anchors: ([0, 1, 2, 3] as const).map((level) => ({
     level,
