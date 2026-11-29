@@ -105,8 +105,7 @@ export type InterviewFrozenTurn = {
     canonicalLocale?: string;
     questionText?: string;
     objective?: string;
-    expectedPoints?: Array<Record<string, unknown>>;
-    rubric?: Record<string, unknown>;
+    // The server never sends rubric, expected points or solutions to the candidate.
     taxonomyTarget?: Record<string, unknown>;
   };
 };
