@@ -41,7 +41,7 @@ describe("question bank admin API contract", () => {
     await questionBankApi.approve("qv-1");
     expect(put).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/rubric", { criteria: [] });
     expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/submit");
-    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/reviews", { reviewType: "CONTENT", decision: "APPROVE", comment: undefined });
+    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/reviews", { reviewType: "CONTENT", decision: "APPROVE", comment: undefined, checklist: {} });
     expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/approve", { approvalPolicyVersion: "qb-approval-v1" });
   });
 
