@@ -146,6 +146,30 @@ describe("AI call purposes", () => {
     expect(purposeLabel("matching.targeted_reparse.evidence_search", t)).toBe("Tìm bằng chứng trong CV");
   });
 
+  it("names the agent, planner and matching judge calls", () => {
+    expect(purposeKey("interviews.agent.decide")).toBe("decide");
+    expect(purposeKey("interviews.agent.talker.backchannel")).toBe("backchannel");
+    expect(purposeKey("interviews.response_generation.InterviewResponseMixin._generate_interviewer_line")).toBe(
+      "interviewerLine",
+    );
+    expect(purposeKey("interviews.chat_runtime._generate_wrap_text")).toBe("wrapText");
+    expect(purposeKey("interviews.agent.planner.p1_target_order")).toBe("planTargets");
+    expect(purposeKey("interviews.agent.planner.p2_question_bank_tool_loop")).toBe("planPickQuestions");
+    expect(purposeKey("interviews.agent.interviewer.spoken_question")).toBe("spoken");
+    expect(purposeKey("matching.judge.entailment")).toBe("judgeEntailment");
+    expect(purposeKey("matching.judge.numeric")).toBe("judgeNumeric");
+    expect(purposeKey("cv.text_repair")).toBe("cvRepair");
+  });
+
+  it("marks speculative calls and still names them", () => {
+    expect(purposeKey("speculative.interviews.agent.decide")).toBe("decide");
+    expect(purposeLabel("speculative.interviews.agent.decide", t)).toBe(
+      "Quyết định bước tiếp theo sau câu trả lời (chạy trước, có thể bỏ)",
+    );
+    expect(purposeLabel("speculative.something.unknown", t)).toBe("something.unknown (chạy trước, có thể bỏ)");
+    expect(purposeLabel(null, t)).toBe("—");
+  });
+
   it("summarises an event payload", () => {
     expect(
       eventDetail({

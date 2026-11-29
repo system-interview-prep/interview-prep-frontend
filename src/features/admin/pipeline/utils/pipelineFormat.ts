@@ -92,18 +92,36 @@ export function eventLabel(event: string, t: Translate): string {
  * function (``area.file.Class.method``); the last segment identifies the step.
  */
 const PURPOSES: [match: string, key: string][] = [
+  // Interview: one turn
   ["_evaluate_candidate_response", "readAnswer"],
+  ["interviews.agent.decide", "decide"],
+  ["interviews.agent.talker.backchannel", "backchannel"],
+  ["_generate_interviewer_line", "interviewerLine"],
+  ["_generate_wrap_text", "wrapText"],
   ["_generate_probe_question", "probe"],
   ["_generate_clarify_text", "clarify"],
   ["_handle_closing_turn", "closingQna"],
+  // Interview: planning before the first question
+  ["interviews.agent.planner.p1_target_order", "planTargets"],
+  ["interviews.agent.planner.p2_question_bank_tool_loop", "planPickQuestions"],
+  ["interviews.agent.planner.project_evidence", "planProjectEvidence"],
+  ["interviews.agent.planner.project_question", "planProjectQuestion"],
+  ["interviews.agent.interviewer.spoken_question", "spoken"],
   ["add_spoken_versions", "spoken"],
   ["generate_question_payloads", "generateQuestion"],
   ["judge_question_payloads", "judgeQuestion"],
+  // Interview: grading and learning
   ["_call_grader", "grade"],
   ["_ask_grader", "grade"],
   ["aggregate_session_evaluation", "summary"],
+  ["interviews.playbook.reflect", "playbookReflect"],
+  ["question_bank.insights.rubric_gap", "rubricGap"],
+  // CV / JD / matching
   ["user_cvs.", "parseCv"],
+  ["cv.text_repair", "cvRepair"],
   ["job_descriptions.", "parseJd"],
+  ["matching.judge.entailment", "judgeEntailment"],
+  ["matching.judge.numeric", "judgeNumeric"],
   ["matching.semantic.embeddings", "semanticEmb"],
   ["matching.clarification.semantic_check", "clarifyCheck"],
   ["matching.clarification.jev_gate", "jevGate"],
@@ -113,18 +131,28 @@ const PURPOSES: [match: string, key: string][] = [
   ["matching.rag", "rag"],
 ];
 
+/** Calls made ahead of time by the voice preview endpoint carry this prefix. */
+const SPECULATIVE_PREFIX = "speculative.";
+
 export function purposeKey(purpose: string | null | undefined): string | null {
   if (!purpose) return null;
-  const last = purpose.split(".").pop() ?? purpose;
+  const name = purpose.startsWith(SPECULATIVE_PREFIX) ? purpose.slice(SPECULATIVE_PREFIX.length) : purpose;
+  const last = name.split(".").pop() ?? name;
   for (const [match, key] of PURPOSES) {
-    if (match.includes(".") ? purpose.startsWith(match) : last === match) return key;
+    if (match.includes(".") ? name.startsWith(match) : last === match) return key;
   }
   return null;
 }
 
+/**
+ * Plain-language name of a call; the raw purpose when unknown. A speculative
+ * call (made before the candidate finished, may be discarded) says so.
+ */
 export function purposeLabel(purpose: string | null | undefined, t: Translate): string {
+  if (!purpose) return "—";
   const key = purposeKey(purpose);
-  return key ? t(`aiPipeline.purpose.${key}`) : purpose || "—";
+  const base = key ? t(`aiPipeline.purpose.${key}`) : purpose.replace(SPECULATIVE_PREFIX, "");
+  return purpose.startsWith(SPECULATIVE_PREFIX) ? fill(t("aiPipeline.purpose.speculative"), { name: base }) : base;
 }
 
 /** Why the candidate got this practice tier, with the thresholds that decided it. */
