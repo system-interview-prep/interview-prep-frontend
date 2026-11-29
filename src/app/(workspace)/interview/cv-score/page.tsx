@@ -324,6 +324,8 @@ export function resolveFitBandGaugeColor(fitBand?: string, hasScore?: boolean): 
 
 function getFactorLabel(factor: string, t: Translate = viT) {
   switch (factor) {
+    case "requirement_coverage":
+      return { label: t("fit.factor.requirement_coverage.label"), desc: t("fit.factor.requirement_coverage.desc") };
     case "skill":
       return { label: t("fit.factor.skill.label"), desc: t("fit.factor.skill.desc") };
     case "experience":
@@ -333,7 +335,8 @@ function getFactorLabel(factor: string, t: Translate = viT) {
     case "language":
       return { label: t("fit.factor.language.label"), desc: t("fit.factor.language.desc") };
     default:
-      return { label: factor, desc: t("fit.factor.other.desc") };
+      // An unknown factor id is still shown as words, never as a code.
+      return { label: factor.replace(/_/g, " "), desc: t("fit.factor.other.desc") };
   }
 }
 
