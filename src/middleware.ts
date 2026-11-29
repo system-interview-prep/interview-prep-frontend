@@ -29,10 +29,16 @@ function isUserAuthRequest(req: NextRequest) {
   return p === "/login" || p === "/signup";
 }
 
+/**
+ * Routing only, not a security boundary. Both cookies are written by the
+ * client (auth.service.ts): `intervia_session` says someone signed in, `role`
+ * says which console to send them to. Anyone can forge them and reach a page
+ * shell; the data on every page comes from API calls the backend authorizes
+ * with the Bearer token, which never travels in a cookie.
+ */
 export function middleware(req: NextRequest) {
   const role = req.cookies.get("role")?.value?.toLowerCase();
-  const token = req.cookies.get("access_token")?.value;
-  const isAuthenticated = Boolean(token);
+  const isAuthenticated = Boolean(req.cookies.get("intervia_session")?.value);
   const isAdmin = isAuthenticated && role === "admin";
   const isCandidate =
     isAuthenticated &&

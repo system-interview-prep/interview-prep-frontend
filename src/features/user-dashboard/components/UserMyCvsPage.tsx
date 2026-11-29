@@ -293,19 +293,6 @@ export default function UserMyCvsPage() {
     }
   );
 
-  /** Legacy: cookie-only sessions could not send Bearer to :5000 — copy into localStorage once. */
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const m = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-    if (m?.[1] && !localStorage.getItem("accessToken")) {
-      try {
-        localStorage.setItem("accessToken", decodeURIComponent(m[1]));
-      } catch {
-        /* ignore */
-      }
-    }
-  }, []);
-
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
     if (!token) {

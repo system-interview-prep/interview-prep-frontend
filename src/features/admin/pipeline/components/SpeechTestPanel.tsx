@@ -183,10 +183,7 @@ export default function SpeechTestPanel() {
     setTtsElapsed(null);
     setTtsStreaming(false);
     try {
-      const token = localStorage.getItem("accessToken") ?? (() => {
-        const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-        try { return match ? decodeURIComponent(match[1]) : ""; } catch { return ""; }
-      })();
+      const token = localStorage.getItem("accessToken") ?? "";
       if (!token) throw new Error(t("aiPipeline.speech.test.authRequired"));
       const endpoint = new URL(`${API_BASE_URL.replace(/\/$/, "")}/admin/ai/speech/test/speak/stream`);
       endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";

@@ -161,8 +161,7 @@ export const interviewChatApi = {
   presenceLeft: (sessionId: string): void => {
     if (typeof window === "undefined") return;
     try {
-      const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-      const token = localStorage.getItem("accessToken") ?? (match ? decodeURIComponent(match[1]) : null);
+      const token = localStorage.getItem("accessToken");
       const base = String(apiClient.defaults.baseURL ?? "").replace(/\/$/, "");
       void fetch(`${base}/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/chat/presence`, {
         method: "POST",

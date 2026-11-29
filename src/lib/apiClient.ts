@@ -1,12 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '@/constants';
 
-function readAccessTokenFromCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const m = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-  return m ? decodeURIComponent(m[1]) : null;
-}
-
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
@@ -19,6 +13,7 @@ function clearExpiredClientSession(): void {
   localStorage.removeItem('access_token');
   localStorage.removeItem('token');
   localStorage.removeItem('auth.googleProfile');
+  document.cookie = 'intervia_session=; Path=/; Max-Age=0; SameSite=Lax';
   document.cookie = 'access_token=; Path=/; Max-Age=0; SameSite=Lax';
   document.cookie = 'role=; Path=/; Max-Age=0; SameSite=Lax';
 }
@@ -35,8 +30,7 @@ function redirectToLoginAfterUnauthorized(): void {
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
-    const token =
-      localStorage.getItem('accessToken') ?? readAccessTokenFromCookie();
+    const token = localStorage.getItem('accessToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

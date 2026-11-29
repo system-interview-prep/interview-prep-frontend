@@ -49,9 +49,7 @@ export default function AdminLoginForm() {
   // If already authenticated as admin, redirect to admin dashboard immediately
   useEffect(() => {
     const role = getCookie("role")?.toLowerCase();
-    const token =
-      getCookie("access_token") ||
-      (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
+    const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
 
     if (token && role === "admin") {
       router.replace(nextUrl);
