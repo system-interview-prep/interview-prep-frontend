@@ -432,12 +432,6 @@ export default function AdminTaxonomyClient() {
         }
       />
 
-      {!canEdit ? (
-        <p role="note" className="rounded-2xl border border-[#DCE4F3] bg-[#F8FAFC] px-4 py-3 text-xs text-[#33446B]">
-          {t("fixAdmin.taxonomy.readOnlyNotice")}
-        </p>
-      ) : null}
-
       {message ? (
         <div
           role={message.tone === "error" ? "alert" : "status"}
