@@ -198,6 +198,7 @@ export const questionBankApi = {
   getImportRow: (importId: string, rowId: string) => api.get<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`),
   getImportRows: (importId: string) => api.get<{ items: ImportRow[] }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows`),
   patchImportRow: (importId: string, rowId: string, payload: ImportRowPatch) => api.patch<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`, payload),
+  deleteImportRow: (importId: string, rowId: string) => api.delete<{ rowId: string; deleted: boolean; totalRows: number }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`),
   downloadImportReport: (importId: string) => api.get(`/admin/question-bank/imports/${encodeURIComponent(importId)}/report`, { responseType: "blob" }),
   commitImport: (importId: string, idempotencyKey: string) => api.post<ImportCommitResponse>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/commit`, undefined, { headers: { "Idempotency-Key": idempotencyKey } }),
 };

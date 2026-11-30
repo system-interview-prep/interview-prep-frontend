@@ -2,7 +2,9 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Loader2, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@components/shared/ConfirmDialog";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { useAdminBasePath } from "@features/admin/useAdminBasePath";
@@ -46,6 +48,7 @@ function formOf(row: ImportRow): Form {
 export default function ImportRowEditorClient({ importId, rowId }: { importId: string; rowId: string }) {
   const { t } = useLanguage();
   const basePath = useAdminBasePath();
+  const router = useRouter();
   const enumLabel = (key: string, fallback: string) => { const text = t(key); return text && text !== key ? text : fallback; };
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [row, setRow] = useState<ImportRow | null>(null);
@@ -53,6 +56,8 @@ export default function ImportRowEditorClient({ importId, rowId }: { importId: s
   const [concepts, setConcepts] = useState<TaxonomyConcept[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -104,6 +109,19 @@ export default function ImportRowEditorClient({ importId, rowId }: { importId: s
       const body = (error as { response?: { data?: { detail?: unknown; message?: string } } }).response?.data;
       setMessage({ tone: "error", text: (typeof body?.detail === "string" ? body.detail : body?.message) || t("fixAdmin.qbImport.edit.saveFailed") });
     } finally { setSaving(false); }
+  }
+
+  async function remove() {
+    if (!editable) return;
+    setDeleting(true); setMessage(null);
+    try {
+      await questionBankApi.deleteImportRow(importId, rowId);
+      router.push(importHref);
+    } catch (error: unknown) {
+      const body = (error as { response?: { data?: { detail?: unknown; message?: string } } }).response?.data;
+      setMessage({ tone: "error", text: (typeof body?.detail === "string" ? body.detail : body?.message) || t("fixAdmin.qbImport.edit.deleteFailed") });
+      setDeleting(false); setConfirmDelete(false);
+    }
   }
 
   const rowStatus = (value: string) => enumLabel(`fixAdmin.qbImport.rowStatus.${value}`, value);
@@ -164,7 +182,19 @@ export default function ImportRowEditorClient({ importId, rowId }: { importId: s
         {editable && <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}{saving ? t("fixAdmin.qbImport.edit.saving") : t("fixAdmin.qbImport.edit.save")}</button>}
         <Link href={importHref} className="rounded-xl border border-[#DCE4F3] px-4 py-2 text-sm font-semibold text-[#14244B]">{t("fixAdmin.qbImport.edit.backToImport")}</Link>
         {row.questionId && <Link href={`${basePath}/question-bank/${row.questionId}`} className="text-sm font-semibold text-[#204195] underline">{t("fixAdmin.qbImport.openQuestion")}</Link>}
+        {editable && <button type="button" onClick={() => setConfirmDelete(true)} disabled={saving || deleting} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-[#F3C4C4] bg-[#FFF8F8] px-4 py-2 text-sm font-semibold text-[#B42323] hover:bg-[#FDECEC] disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{t("fixAdmin.qbImport.edit.delete")}</button>}
       </div>
     </form>
+    <ConfirmDialog
+      open={confirmDelete}
+      title={t("fixAdmin.qbImport.edit.deleteTitle")}
+      body={fmt(t("fixAdmin.qbImport.edit.deleteBody"), { key: asText(row.payload.stable_key) })}
+      confirmLabel={t("fixAdmin.qbImport.edit.deleteConfirm")}
+      cancelLabel={t("fixAdmin.taxonomy.cancel")}
+      tone="danger"
+      busy={deleting}
+      onConfirm={() => void remove()}
+      onCancel={() => setConfirmDelete(false)}
+    />
   </div>;
 }
