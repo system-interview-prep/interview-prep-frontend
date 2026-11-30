@@ -85,7 +85,12 @@ export default function QuestionImportClient() {
     let cancelled = false;
     setRowsLoading(true);
     questionBankApi.getImportRows(importIdParam, { page: rowPage, pageSize: ROW_PAGE_SIZE, status: onlyErrors ? "ERROR" : undefined })
-      .then(({ data }) => { if (!cancelled) { setRows(data.items); setRowsTotal(data.total); setCounts(data.counts); } })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setRows(data.items); setRowsTotal(data.total); setCounts(data.counts);
+        if (onlyErrors && (data.counts.ERROR ?? 0) === 0) navigate({ errors: false, page: 1 });
+        else if (data.total > 0 && data.items.length === 0 && rowPage > 1) navigate({ page: Math.max(1, Math.ceil(data.total / ROW_PAGE_SIZE)) });
+      })
       .catch(() => { if (!cancelled) setMessage(t("fixAdmin.qbImport.loadFailed")); })
       .finally(() => { if (!cancelled) setRowsLoading(false); });
     return () => { cancelled = true; };
@@ -152,7 +157,7 @@ export default function QuestionImportClient() {
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <p className="min-w-0 text-sm font-bold text-[#14244B]">{fmt(t("fixAdmin.qbImport.summary"), { valid: summary.validRows, errors: summary.errorRows, total: summary.totalRows })}</p>
-          {errorCount > 0 && <button type="button" onClick={toggleErrors} aria-pressed={onlyErrors} className={`rounded-full border px-3 py-1 text-xs font-semibold ${onlyErrors ? "border-red-300 bg-red-50 text-red-700" : "border-[#F3C4C4] bg-white text-[#B42323] hover:bg-[#FFF8F8]"}`}>{onlyErrors ? t("fixAdmin.qbImport.showAll") : fmt(t("fixAdmin.qbImport.showErrors"), { n: errorCount })}</button>}
+          {(errorCount > 0 || onlyErrors) && <button type="button" onClick={toggleErrors} aria-pressed={onlyErrors} className={`rounded-full border px-3 py-1 text-xs font-semibold ${onlyErrors ? "border-red-300 bg-red-50 text-red-700" : "border-[#F3C4C4] bg-white text-[#B42323] hover:bg-[#FFF8F8]"}`}>{onlyErrors ? t("fixAdmin.qbImport.showAll") : fmt(t("fixAdmin.qbImport.showErrors"), { n: errorCount })}</button>}
         </div>
         {summary.status !== "COMMITTED" && <button type="button" onClick={commit} disabled={committing || summary.errorRows > 0} className="shrink-0 self-start rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:self-auto">{committing ? t("fixAdmin.qbImport.committing") : t("fixAdmin.qbImport.commit")}</button>}
       </div>
@@ -177,6 +182,7 @@ export default function QuestionImportClient() {
             </td>
           </tr>)}</tbody>
         </table>
+        {!rowsLoading && rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-[#607096]">{t(onlyErrors ? "fixAdmin.qbImport.noErrorRows" : "fixAdmin.qbImport.noRows")}</p>}
       </div>
       {rowsTotal > ROW_PAGE_SIZE && <div className="border-t border-[#EAEFF8] bg-[#F8FAFC] px-4 py-3 sm:px-6"><Pagination page={rowPage} pageSize={ROW_PAGE_SIZE} total={rowsTotal} onPageChange={(page) => navigate({ page })} /></div>}
     </div>}
