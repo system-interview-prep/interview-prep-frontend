@@ -44,7 +44,7 @@ import { BrandLogo } from "@components/shared/BrandLogo";
 import { usePageTitle } from "@components/shared/usePageTitle";
 import { useAuthProfile } from "@features/auth/hooks/useAuthProfile";
 import { performClientLogout } from "@features/auth/services/auth.service";
-import { adminHomePath, canOpenAdminPath, isFullAdmin, primaryAdminRole } from "@features/admin/access";
+import { adminHomePath, canOpenAdminPath, expertPathFromAdminPath, hasQuestionBankRole, isFullAdmin, primaryAdminRole } from "@features/admin/access";
 import { formatUserRole } from "@/i18n/roles";
 
 const subscribeNothing = () => () => {};
@@ -116,14 +116,19 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
   // home page and role badge follow their roles. Null until hydrated.
   const roles = clientProfile?.roles ?? null;
   const fullAdmin = !roles || roles.length === 0 || isFullAdmin(roles);
+  const expertActor = Boolean(roles && hasQuestionBankRole(roles) && !isFullAdmin(roles));
   const homePath = adminHomePath(roles);
   const mainRole = primaryAdminRole(roles);
   const roleLabel = mainRole && mainRole !== "ADMIN" ? formatUserRole(mainRole, t) : t("admin.role.seniorAdmin");
   const pageAllowed = canOpenAdminPath(pathname, roles);
   useEffect(() => {
+    if (expertActor) {
+      router.replace(expertPathFromAdminPath(pathname));
+      return;
+    }
     // The dashboard is where login and "/admin" land; send other roles to their own home.
     if (!pageAllowed && (pathname === "/admin/dashboard" || pathname === "/admin")) router.replace(homePath);
-  }, [pageAllowed, pathname, homePath, router]);
+  }, [expertActor, pageAllowed, pathname, homePath, router]);
 
   const isActive = useMemo(
     () => ({

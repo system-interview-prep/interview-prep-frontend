@@ -9,6 +9,21 @@ export const QUESTION_TYPES = ["technical", "conceptual", "system_design", "codi
 export const DEFAULT_TAXONOMY_VERSION = "internal-career-2026.1";
 /** How far a version has been checked (Core question_bank/trust.py). */
 export type QuestionTrust = "generated" | "initial" | "reviewed" | "calibrated";
+/** Where a version came from (Core question_bank/trust.PROVENANCES). */
+export type QuestionProvenance = "EXPERT_AUTHORED" | "EXPERT_IMPORT" | "AI_GENERATED" | "SEED" | "LEGACY";
+/** How a version entered the active bank (Core question_approvals.approval_kind). */
+export type AttestationKind = "EXPERT_PUBLISH" | "EXPERT_IMPORT" | "AI_APPROVAL" | "PEER_APPROVAL" | "SEED" | "LEGACY";
+export type Attestation = { kind: AttestationKind; byId: string; by: string | null; at: string | null; policyVersion: string };
+
+/**
+ * Whether these roles may change Question Bank content (mirrors Core
+ * `require_expert`): the interview expert only; an ADMIN account reads, even
+ * when it also holds QUESTION_AUTHOR.
+ */
+export function canEditBankContent(roles: readonly string[] | null | undefined): boolean {
+  const held = new Set((roles ?? []).map((role) => role.toUpperCase()));
+  return held.has("QUESTION_AUTHOR") && !held.has("ADMIN");
+}
 /** What one difficulty band means, the same for every skill (Core question_bank/difficulty.py). */
 export type DifficultyLevel = { band: string; label: string; audience: string; expects: string; shape: string };
 
@@ -32,7 +47,10 @@ export type QuestionBankItem = {
     /** Drafted by the system for a skill the bank lacked (question_generation). */
     generated?: boolean;
     trust?: QuestionTrust;
+    provenance?: QuestionProvenance;
   };
+  /** Set when the question is retired (or emergency-disabled by an admin). */
+  retiredAt?: string | null;
   /** Turns that asked this question, any version. */
   askedCount?: number;
   taxonomy: {
@@ -50,6 +68,8 @@ export type RubricCriterionInput = {
 export type AttachRubricPayload = { rubricVersionId: string } | { minimumCoverage?: number; criteria: RubricCriterionInput[] };
 
 export type QuestionDetail = QuestionBankItem & {
+  createdAt?: string | null;
+  updatedAt?: string | null;
   currentVersion: QuestionBankItem["currentVersion"] & {
     objective: string; createdBy: string; thinkingSeconds: number; hardAnswerSeconds: number;
     createdByName?: string | null;
@@ -57,6 +77,8 @@ export type QuestionDetail = QuestionBankItem & {
     sourceRefs?: string[];
   };
   approvedVersionId: string | null;
+  /** How the current version entered the active bank; null while not approved or for legacy rows. */
+  attestation?: Attestation | null;
   /** Review history of the current version, oldest first. */
   reviews?: QuestionReviewEntry[];
   /** What the signed-in person may do, and why not (question_bank/permissions.py). */
@@ -80,7 +102,7 @@ export type UpdateDraftPayload = Partial<{
 }>;
 
 export type ReviewDecision = "APPROVE" | "REQUEST_CHANGES" | "REJECT";
-export type QuestionAction = "edit" | "submit" | "review" | "approve" | "revise" | "verify";
+export type QuestionAction = "edit" | "submit" | "publish" | "review" | "approve" | "revise" | "verify" | "retire";
 export type ActionPermission = { allowed: boolean; reason: string | null };
 export type QuestionReviewEntry = {
   id: string; reviewerId: string; reviewer: string | null; reviewType: string;
@@ -89,17 +111,25 @@ export type QuestionReviewEntry = {
   unconfirmed?: string[];
 };
 export type WorkBucket = "drafts" | "changes" | "review" | "approve";
-export type WorkSummary = { buckets: Partial<Record<WorkBucket, number>>; generatedInReview: number; /** Approved questions nobody reviewed. */ unverified?: number; roles: string[] };
+export type WorkSummary = {
+  buckets: Partial<Record<WorkBucket, number>>; generatedInReview: number; approved?: number;
+  /** Approved questions nobody reviewed. */ unverified?: number; retired?: number; roles: string[];
+  /** Whether this account may change content (expert) or only read (admin). */
+  canEditContent?: boolean;
+};
 type VersionResponse = { questionVersionId: string; questionId: string; version: string; status: QuestionStatus };
 
 export type QuestionListResponse = { items: QuestionBankItem[]; page: number; pageSize: number; total: number };
 export type QuestionListParams = {
-  q?: string; status?: string; difficultyBand?: string; page?: number; pageSize?: number;
+  q?: string; status?: string; difficultyBand?: string; primaryCompetency?: string; questionType?: typeof QUESTION_TYPES[number]; page?: number; pageSize?: number;
   /** "My work" bucket of the signed-in person. */
   mine?: WorkBucket;
   /** ai: drafts the system generated. */
   source?: "ai" | "human";
   trust?: QuestionTrust;
+  provenance?: QuestionProvenance;
+  /** true: list retired questions instead of active ones. */
+  retired?: boolean;
   /** asked: the questions candidates met most first. */
   sort?: "recent" | "asked";
 };
@@ -113,13 +143,22 @@ export type CreateQuestionDraftPayload = {
 };
 
 export type ImportSummary = { importId: string; status: string; totalRows: number; validRows: number; warningRows: number; errorRows: number };
-export type ImportRow = { rowId: string; rowNumber: number; status: string; payload: Record<string, unknown>; errors: Array<{ field: string; code: string }>; warnings: Array<{ field: string; code: string }> };
+export type ImportRow = { rowId: string; rowNumber: number; status: string; payload: Record<string, unknown>; errors: Array<{ field: string; code: string }>; warnings: Array<{ field: string; code: string; detail?: string }>; questionId?: string | null };
+export type ImportCommitRow = { rowId: string; rowNumber: number; questionId: string; questionVersionId: string; status: string; warnings: Array<{ field: string; code: string; detail?: string }> };
+export type ImportCommitResponse = { importId: string; status: string; created: ImportCommitRow[]; activated: number; drafts: number; errors: number };
 
 export const questionBankApi = {
   list: (params: QuestionListParams = {}) =>
     api.get<QuestionListResponse>("/admin/question-bank/questions", { params }),
-  retire: (questionIds: string[]) =>
-    api.post<{ retiredQuestionIds: string[]; retiredCount: number }>("/admin/question-bank/questions/retire", { questionIds }),
+  /** Expert: soft-remove questions from the active bank. */
+  retire: (questionIds: string[], reason?: string) =>
+    api.post<{ retiredQuestionIds: string[]; retiredCount: number }>("/admin/question-bank/questions/retire", { questionIds, reason }),
+  /** Expert: put retired (or emergency-disabled) questions back. */
+  restore: (questionIds: string[], reason?: string) =>
+    api.post<{ restoredQuestionIds: string[]; restoredCount: number }>("/admin/question-bank/questions/restore", { questionIds, reason }),
+  /** Admin safety switch: reason required and audited; the expert decides what happens next. */
+  emergencyDisable: (questionIds: string[], reason: string) =>
+    api.post<{ disabledQuestionIds: string[]; disabledCount: number }>("/admin/question-bank/questions/emergency-disable", { questionIds, reason }),
   get: (questionId: string) =>
     api.get<QuestionDetail>(`/admin/question-bank/questions/${encodeURIComponent(questionId)}`),
   attachRubric: (questionVersionId: string, payload: AttachRubricPayload) =>
@@ -133,8 +172,12 @@ export const questionBankApi = {
   review: (questionVersionId: string, decision: ReviewDecision, comment?: string, reviewType = "CONTENT", checklist: Record<string, boolean> = {}) =>
     api.post<{ reviewId: string; decision: ReviewDecision }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/reviews`, { reviewType, decision, comment, checklist }),
   workSummary: () => api.get<WorkSummary>("/admin/question-bank/questions/work-summary"),
-  approve: (questionVersionId: string, approvalPolicyVersion = "qb-approval-v1") =>
-    api.post<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/approve`, { approvalPolicyVersion }),
+  /** Expert: publish their own draft straight into the active bank. */
+  publish: (questionVersionId: string, approvalPolicyVersion = "qb-expert-publish-v1") =>
+    api.post<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/publish`, { approvalPolicyVersion }),
+  /** Expert: approve an AI proposal or a peer's submission; every checklist item must be ticked. */
+  approve: (questionVersionId: string, checklist: Record<string, boolean> = {}, comment?: string, approvalPolicyVersion = "qb-approval-v1") =>
+    api.post<VersionResponse>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/approve`, { approvalPolicyVersion, checklist, comment }),
   /** A person vouches for an approved version nobody reviewed (the seeded bank). */
   verify: (questionVersionId: string, comment?: string, checklist: Record<string, boolean> = {}) =>
     api.post<{ reviewId: string; trust: QuestionTrust }>(`/admin/question-bank/question-versions/${encodeURIComponent(questionVersionId)}/verify`, { comment, checklist }),
@@ -147,5 +190,5 @@ export const questionBankApi = {
   getImportRows: (importId: string) => api.get<{ items: ImportRow[] }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows`),
   patchImportRow: (importId: string, rowId: string, payload: Record<string, unknown>) => api.patch(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`, payload),
   downloadImportReport: (importId: string) => api.get(`/admin/question-bank/imports/${encodeURIComponent(importId)}/report`, { responseType: "blob" }),
-  commitImport: (importId: string, idempotencyKey: string) => api.post(`/admin/question-bank/imports/${encodeURIComponent(importId)}/commit`, undefined, { headers: { "Idempotency-Key": idempotencyKey } }),
+  commitImport: (importId: string, idempotencyKey: string) => api.post<ImportCommitResponse>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/commit`, undefined, { headers: { "Idempotency-Key": idempotencyKey } }),
 };

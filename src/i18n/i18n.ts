@@ -23,6 +23,7 @@ import { fixInterviewEn, fixInterviewVi } from "./dicts/fix-interview.dict";
 import { fixAppEn, fixAppVi } from "./dicts/fix-app.dict";
 import { settingsHelpEn, settingsHelpVi } from "./dicts/settings-help.dict";
 import { fixAdminEn, fixAdminVi } from "./dicts/fix-admin.dict";
+import { adminExpertEn, adminExpertVi } from "./dicts/admin-expert.dict";
 import { adminPlanEn, adminPlanVi } from "./dicts/admin-plan.dict";
 import { fixMarketingEn, fixMarketingVi } from "./dicts/fix-marketing.dict";
 
@@ -144,6 +145,7 @@ const en: Dict = {
   ...fixAppEn,
   ...settingsHelpEn,
   ...fixAdminEn,
+  ...adminExpertEn,
   ...adminPlanEn,
   ...fixMarketingEn,
   ...uxInterviewEn,
@@ -4703,6 +4705,8 @@ const vi: Dict = {
   ...adminOpsVi,
   ...adminBlueprintVi,
   ...guideVi,
+  // Expert ownership of the Question Bank: replaces the former admin-approval wording.
+  ...adminExpertVi,
 };
 
 export function getDictionary(lang: Lang): Dict {

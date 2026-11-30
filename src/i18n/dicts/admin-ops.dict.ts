@@ -520,6 +520,7 @@ export const adminOpsVi: Record<string, string> = {
   "adminRoles.work.approve": "Chờ phê duyệt",
   "adminRoles.work.ai": "Do AI đề xuất",
   "adminRoles.work.initial": "Chưa thẩm định",
+  "adminRoles.work.approved": "Đã duyệt",
   "adminRoles.stat.waiting": "Việc của tôi",
   "adminRoles.stat.waitingSub": "Bản nháp, bị yêu cầu sửa, chờ duyệt và chờ phê duyệt theo vai trò của bạn",
   "adminRoles.stat.ai": "AI đề xuất chờ duyệt",

@@ -50,11 +50,14 @@ export const adminEn: Record<string, string> = {
   // ── Interview expert sign-in (/expert/login, same form as the admin one) ───
   "expert.login.consoleBadge": "EXPERT CONSOLE",
   "expert.login.title": "Interview Expert Sign-in",
-  "expert.login.subtitle": "For experts who write interview questions and rubrics",
+  "expert.login.subtitle": "Monitor interview agents and contribute questions",
   "expert.login.emailPlaceholder": "expert@intervia.io",
   "expert.login.submit": "Sign in as Expert",
   "expert.login.error.notExpert": "This account does not have the interview expert role.",
   "expert.login.error.emailRequired": "Please enter your expert email.",
+  "expert.portal.title": "Interview expert",
+  "expert.profile.title": "Expert profile",
+  "expert.profile.subtitle": "Manage your personal details and account security.",
 
   // ── Sidebar Navigation Groups & Items ──────────────────────────────────────
   "admin.sidebar.group.overview": "Overview",
@@ -587,11 +590,14 @@ export const adminVi: Record<string, string> = {
 
   "expert.login.consoleBadge": "TRANG CHUYÊN GIA",
   "expert.login.title": "Đăng nhập chuyên gia phỏng vấn",
-  "expert.login.subtitle": "Dành cho chuyên gia soạn câu hỏi và rubric phỏng vấn",
+  "expert.login.subtitle": "Theo dõi Agent phỏng vấn và đóng góp câu hỏi",
   "expert.login.emailPlaceholder": "expert@intervia.io",
   "expert.login.submit": "Đăng nhập Chuyên gia",
   "expert.login.error.notExpert": "Tài khoản này không có vai trò chuyên gia phỏng vấn.",
   "expert.login.error.emailRequired": "Vui lòng nhập email chuyên gia.",
+  "expert.portal.title": "Chuyên gia phỏng vấn",
+  "expert.profile.title": "Hồ sơ chuyên gia",
+  "expert.profile.subtitle": "Quản lý thông tin cá nhân và bảo mật tài khoản của bạn.",
 
   // ── Sidebar Navigation Groups & Items ──────────────────────────────────────
   "admin.sidebar.group.overview": "Tổng quan",

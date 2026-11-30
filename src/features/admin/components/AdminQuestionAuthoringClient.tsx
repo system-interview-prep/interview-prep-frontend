@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import AdminPageHeader from "./primitives/AdminPageHeader";
 import ConceptPicker from "./ConceptPicker";
 import RubricEditor, { validateRubric } from "./RubricEditor";
@@ -34,6 +35,7 @@ type TaxonomyState = { status: "loading" } | { status: "ready"; taxonomy: Active
 
 export default function AdminQuestionAuthoringClient() {
   const { t } = useLanguage();
+  const basePath = useAdminBasePath();
   const [form, setForm] = useState<FormState>({ stableKey: "", canonicalText: "", objective: "", primaryCompetency: "", skillIds: [], roleIds: [], questionType: "technical", difficultyBand: "intermediate", thinking: "30", soft: "180", hard: "300" });
   const [rubric, setRubric] = useState<RubricCriterionInput[]>(() => RUBRIC_TEMPLATE.map((criterion) => ({ ...criterion, anchors: criterion.anchors.map((anchor) => ({ ...anchor })) })));
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
@@ -125,7 +127,7 @@ export default function AdminQuestionAuthoringClient() {
     <AdminPageHeader
       title={t("fixAdmin.ops.qb.author.title")}
       description={t("fixAdmin.ops.qb.author.subtitle")}
-      breadcrumbs={[{ label: t("fixAdmin.ops.qb.author.crumbAdmin"), href: "/admin/dashboard" }, { label: t("fixAdmin.ops.qb.author.crumbBank"), href: "/admin/question-bank" }, { label: t("fixAdmin.ops.qb.author.crumbNew") }]}
+      breadcrumbs={[{ label: t("fixAdmin.ops.qb.author.crumbAdmin"), href: `${basePath}/dashboard` }, { label: t("fixAdmin.ops.qb.author.crumbBank"), href: `${basePath}/question-bank` }, { label: t("fixAdmin.ops.qb.author.crumbNew") }]}
      
     />
     <form onSubmit={submit} noValidate className="min-w-0 space-y-5 rounded-2xl border border-[#DCE4F3] bg-white p-4 sm:p-6">
@@ -164,7 +166,7 @@ export default function AdminQuestionAuthoringClient() {
       <Field label={t("fixAdmin.ops.qb.author.canonicalText")} value={form.canonicalText} onChange={(v) => update("canonicalText", v)} multiline error={errors.canonicalText} />
       <Field label={t("fixAdmin.ops.qb.author.objective")} value={form.objective} onChange={(v) => update("objective", v)} multiline error={errors.objective} />
       <RubricEditor criteria={rubric} onChange={(criteria) => { setRubric(criteria); setErrors((current) => current.rubric ? { ...current, rubric: undefined } : current); }} error={errors.rubric} disabled={saving} />
-      {message && <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-xl p-3 text-sm break-words [overflow-wrap:anywhere] ${message.tone === "error" ? "bg-[#FFF8F8] text-[#B42323]" : "bg-[#EEF2FD] text-[#14244B]"}`}>{message.text}{createdQuestionId && <> <Link href={`/admin/question-bank/${createdQuestionId}`} className="font-semibold text-[#204195] underline">{t("fixAdmin.ops.qb.author.openDetail")}</Link></>}</p>}
+      {message && <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-xl p-3 text-sm break-words [overflow-wrap:anywhere] ${message.tone === "error" ? "bg-[#FFF8F8] text-[#B42323]" : "bg-[#EEF2FD] text-[#14244B]"}`}>{message.text}{createdQuestionId && <> <Link href={`${basePath}/question-bank/${createdQuestionId}`} className="font-semibold text-[#204195] underline">{t("fixAdmin.ops.qb.author.openDetail")}</Link></>}</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button type="submit" disabled={saving || Boolean(taxonomyBlocker)} aria-describedby={taxonomyBlocker ? "qb-author-submit-blocker" : undefined} className="rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{saving ? t("fixAdmin.ops.qb.author.saving") : t("fixAdmin.ops.qb.author.save")}</button>
         {taxonomyBlocker && <span id="qb-author-submit-blocker" className="text-xs text-[#607096]">{taxonomyBlocker}</span>}

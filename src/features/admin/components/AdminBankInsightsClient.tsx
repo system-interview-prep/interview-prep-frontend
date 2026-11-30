@@ -5,6 +5,7 @@ import { Loader2, Sparkles } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { useAdminRoles } from "@features/admin/useAdminRoles";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import AdminPageHeader from "./primitives/AdminPageHeader";
 import AdminEmptyState from "./primitives/AdminEmptyState";
 import BankSuggestionCard from "./BankSuggestionCard";
@@ -27,7 +28,10 @@ const POLL_MS = 3000;
 export default function AdminBankInsightsClient() {
   const { t } = useLanguage();
   const roles = useAdminRoles();
-  const canRun = roles.some((role) => role.toUpperCase() === "ADMIN");
+  const basePath = useAdminBasePath();
+  // Running the analysis is a technical job: admin or expert. Deciding is the expert's.
+  const canRun = roles.some((role) => ["ADMIN", "QUESTION_AUTHOR"].includes(role.toUpperCase()));
+  const readOnly = roles.some((role) => role.toUpperCase() === "ADMIN");
   const [status, setStatus] = useState<SuggestionStatus>("OPEN");
   const [kind, setKind] = useState<SuggestionKind | "all">("all");
   const [items, setItems] = useState<BankSuggestion[] | null>(null);
@@ -85,11 +89,12 @@ export default function AdminBankInsightsClient() {
       <AdminPageHeader
         title={t("bankAi.title")}
         description={t("bankAi.subtitle")}
-        breadcrumbs={[{ label: "Quản trị", href: "/admin/dashboard" }, { label: t("fixAdmin.qd.bankCrumb"), href: "/admin/question-bank" }, { label: t("bankAi.title") }]}
+        breadcrumbs={[{ label: "Quản trị", href: `${basePath}/dashboard` }, { label: t("fixAdmin.qd.bankCrumb"), href: `${basePath}/question-bank` }, { label: t("bankAi.title") }]}
       />
 
       <section className="space-y-3 rounded-2xl border border-[#DCE4F3] bg-white p-4 text-sm text-[#14244B] sm:p-6">
         <p className="text-xs leading-5 text-[#607096]">{t("bankAi.how")}</p>
+        {readOnly && <p role="note" className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs text-[#33446B]">{t("bankAi.readOnly")}</p>}
         {canRun ? (
           <div className="flex flex-wrap items-center gap-3">
             <button

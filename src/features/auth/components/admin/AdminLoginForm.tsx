@@ -46,7 +46,7 @@ const VARIANTS = {
     notAllowed: "admin.login.error.notAdmin",
   },
   expert: {
-    home: "/admin/question-bank",
+    home: "/expert/dashboard",
     badge: "expert.login.consoleBadge",
     title: "expert.login.title",
     subtitle: "expert.login.subtitle",

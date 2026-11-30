@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import AdminPageHeader from "./primitives/AdminPageHeader";
@@ -60,15 +61,18 @@ function Stat({ label, value }: { label: string; value: string }) {
 function TypeCard({
   item,
   busy,
+  expertMode,
   onNewDraft,
   onUpdate,
 }: {
   item: InterviewTypeAdmin;
   busy: boolean;
+  expertMode: boolean;
   onNewDraft: (item: InterviewTypeAdmin) => void;
   onUpdate: (item: InterviewTypeAdmin, body: { isListed?: boolean; isDefault?: boolean }) => void;
 }) {
   const { t } = useLanguage();
+  const basePath = useAdminBasePath();
   const [showAll, setShowAll] = useState(false);
   const versions = showAll ? item.versions : item.versions.slice(0, VERSIONS_SHOWN);
   const { sessions, completionRate, averageScore } = item.stats;
@@ -101,12 +105,12 @@ function TypeCard({
               {t("blueprint.newDraft")}
             </button>
           )}
-          {item.actions.toggleListed && (
+          {!expertMode && item.actions.toggleListed && (
             <button type="button" disabled={busy} onClick={() => onUpdate(item, { isListed: !item.isListed })} className="rounded-xl border border-[#DCE4F3] px-3 py-1.5 text-xs font-semibold text-[#14244B] disabled:opacity-60">
               {t(item.isListed ? "blueprint.type.hide" : "blueprint.type.show")}
             </button>
           )}
-          {item.actions.makeDefault && (
+          {!expertMode && item.actions.makeDefault && (
             <button type="button" disabled={busy} onClick={() => onUpdate(item, { isDefault: true })} className="rounded-xl border border-[#DCE4F3] px-3 py-1.5 text-xs font-semibold text-[#14244B] disabled:opacity-60">
               {t("blueprint.type.makeDefault")}
             </button>
@@ -129,7 +133,7 @@ function TypeCard({
                 <span className="truncate font-semibold text-[#14244B]">{version.name}</span>
                 <AdminStatusBadge status={BLUEPRINT_STATUS_TONE[version.status]} label={t(`blueprint.status.${version.status}`)} size="sm" />
               </span>
-              <Link href={`/admin/interview-blueprints/${version.id}`} className="text-xs font-semibold text-[#204195] hover:underline">
+              <Link href={`${basePath}/interview-blueprints/${version.id}`} className="text-xs font-semibold text-[#204195] hover:underline">
                 {t("blueprint.open")}
               </Link>
             </li>
@@ -145,9 +149,10 @@ function TypeCard({
   );
 }
 
-export default function InterviewBlueprintsClient() {
+export default function InterviewBlueprintsClient({ expertMode = false }: { expertMode?: boolean }) {
   const { t } = useLanguage();
   const router = useRouter();
+  const basePath = useAdminBasePath();
   const [data, setData] = useState<BlueprintList | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +183,7 @@ export default function InterviewBlueprintsClient() {
     setError(null);
     try {
       const { data: draft } = await request();
-      router.push(`/admin/interview-blueprints/${draft.id}`);
+      router.push(`${basePath}/interview-blueprints/${draft.id}`);
     } catch (cause) {
       fail(cause);
       setBusy(false);
@@ -203,15 +208,16 @@ export default function InterviewBlueprintsClient() {
       <AdminPageHeader
         title={t("blueprint.title")}
         description={t("blueprint.subtitle")}
-        primaryAction={
+        primaryAction={expertMode ? (
           <button type="button" onClick={() => setCreating(true)} disabled={busy} className="rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
             {t("blueprint.type.new")}
           </button>
-        }
+        ) : undefined}
       />
+      {!expertMode && <p role="note" className="rounded-xl border border-[#DCE4F3] bg-[#F8FAFC] px-4 py-3 text-xs text-[#33446B]">{t("blueprint.readOnly")}</p>}
       {error && <p className="text-sm text-red-700">{error}</p>}
 
-      {creating && (
+      {creating && expertMode && (
         <div className="space-y-3 rounded-2xl border border-[#DCE4F3] bg-white p-4 sm:p-5">
           <input
             value={newName}
@@ -255,6 +261,7 @@ export default function InterviewBlueprintsClient() {
               key={item.id}
               item={item}
               busy={busy}
+              expertMode={expertMode}
               onNewDraft={(target) => openDraft(() => interviewBlueprintApi.create({ blueprintId: target.id }))}
               onUpdate={update}
             />

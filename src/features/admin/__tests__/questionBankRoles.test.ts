@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adminHomePath, canOpenAdminPath, primaryAdminRole } from "@features/admin/access";
 import { actionPermission, actionVisible } from "@features/admin/components/AdminQuestionDetailClient";
 import { bankAbilities, viewParams } from "@features/admin/components/AdminQuestionBankClient";
-import type { QuestionDetail } from "@features/admin/services/questionBank.service";
+import { canEditBankContent, type QuestionDetail } from "@features/admin/services/questionBank.service";
 
 describe("admin access by role", () => {
   it("lets ADMIN everywhere and the question author only to their pages", () => {
@@ -72,11 +72,22 @@ describe("question list views", () => {
     expect(viewParams("initial")).toEqual({ trust: "initial", sort: "asked" });
   });
 
-  it("offers adding and importing only to roles that can", () => {
+  it("offers adding and importing to the interview expert only (an admin account reads)", () => {
     expect(bankAbilities(["QUESTION_REVIEWER"])).toEqual({ add: false, import: false });
     expect(bankAbilities(["QUESTION_BANK_ADMIN"])).toEqual({ add: false, import: false });
     expect(bankAbilities(["QUESTION_AUTHOR"])).toEqual({ add: true, import: true });
-    expect(bankAbilities(["ADMIN"])).toEqual({ add: true, import: true });
+    expect(bankAbilities(["ADMIN"])).toEqual({ add: false, import: false });
+    // An account holding both roles is an admin account: content work needs a separate expert account.
+    expect(bankAbilities(["ADMIN", "QUESTION_AUTHOR"])).toEqual({ add: false, import: false });
+    expect(canEditBankContent(["QUESTION_AUTHOR"])).toBe(true);
+    expect(canEditBankContent(["ADMIN"])).toBe(false);
+    expect(canEditBankContent(["ADMIN", "QUESTION_AUTHOR"])).toBe(false);
+    expect(canEditBankContent(null)).toBe(false);
+  });
+
+  it("hides a content button from an admin instead of showing it locked", () => {
+    expect(actionVisible({ allowed: false, reason: "admin_read_only" })).toBe(false);
+    expect(actionVisible({ allowed: false, reason: "retired" })).toBe(false);
   });
 });
 
