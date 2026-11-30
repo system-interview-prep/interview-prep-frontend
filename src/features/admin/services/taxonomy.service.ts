@@ -1,7 +1,8 @@
 import api from "@/lib/apiClient";
 
 /**
- * The single admin taxonomy API client (Core module `taxonomy`, ADMIN only).
+ * The single taxonomy API client (Core module `taxonomy`). Reads admit ADMIN and
+ * QUESTION_AUTHOR; every mutation is for the interview expert only.
  */
 
 /** Kinds Core accepts (`CONCEPT_KINDS`); kept open so unknown kinds still type-check. */

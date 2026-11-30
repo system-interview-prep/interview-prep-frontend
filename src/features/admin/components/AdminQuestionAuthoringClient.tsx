@@ -141,7 +141,7 @@ export default function AdminQuestionAuthoringClient() {
         <Field label={t("fixAdmin.ops.qb.author.stableKey")} hint={t("fixAdmin.ops.qb.author.stableKeyHint")} value={form.stableKey} onChange={(v) => update("stableKey", v)} error={errors.stableKey} />
         <div className="block min-w-0 text-xs font-semibold text-[#14244B]">
           <span>{t("fixAdmin.ops.qb.author.taxonomyVersion")}</span>
-          <span className="mt-0.5 block font-normal text-[#607096]">{t("fixAdmin.ops.qb.author.taxonomyVersionHint")} <Link href="/admin/taxonomy" className="font-semibold text-[#204195] underline">{t("fixAdmin.ops.qb.author.taxonomyLink")}</Link></span>
+          <span className="mt-0.5 block font-normal text-[#607096]">{t("fixAdmin.ops.qb.author.taxonomyVersionHint")} <Link href={`${basePath}/taxonomy`} className="font-semibold text-[#204195] underline">{t("fixAdmin.ops.qb.author.taxonomyLink")}</Link></span>
           <div className="mt-1 flex min-h-[38px] min-w-0 items-center gap-2 rounded-xl border border-[#DCE4F3] bg-[#F8FAFC] px-2 py-2 text-sm font-normal" aria-live="polite">
             {taxonomyState.status === "loading"
               ? <span className="inline-flex items-center gap-1.5 text-[#607096]"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("fixAdmin.ops.qb.author.taxonomyLoading")}</span>

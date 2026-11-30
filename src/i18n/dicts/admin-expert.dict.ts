@@ -38,6 +38,10 @@ export const adminExpertVi: Record<string, string> = {
   "adminRoles.reason.not_approved": "Phiên bản này chưa ở trong kho hoạt động.",
   "adminRoles.work.retired": "Đã ngừng sử dụng",
   "adminRoles.approveHint": "Tích đủ các mục kiểm tra rồi bấm \"Duyệt vào kho\" để kích hoạt câu hỏi; \"Yêu cầu sửa\" hoặc \"Từ chối\" cần ghi lý do.",
+  // Taxonomy
+  "fixAdmin.taxonomy.readOnlyNotice": "Bạn đang xem Taxonomy ở chế độ chỉ đọc. Tạo/clone/import/export phiên bản, thêm, sửa, xóa concept và chuyển phiên bản hoạt động là việc của chuyên gia phỏng vấn.",
+  "fixAdmin.taxonomy.readOnlyCell": "Chỉ xem",
+  "expert.crumb": "Chuyên gia",
   // Question list
   "fixAdmin.ops.qb.readOnlyNotice": "Bạn đang xem Ngân hàng câu hỏi ở chế độ chỉ đọc. Thêm, import, sửa, xuất bản, duyệt hay ngừng câu hỏi là việc của chuyên gia phỏng vấn.",
   "fixAdmin.ops.qb.disableSelected": "Vô hiệu hóa khẩn cấp các câu đã chọn",
@@ -101,6 +105,9 @@ export const adminExpertEn: Record<string, string> = {
   "adminRoles.reason.not_approved": "This version is not in the active bank.",
   "adminRoles.work.retired": "Retired",
   "adminRoles.approveHint": "Tick every checklist item, then \"Approve into bank\" activates the question; \"Request changes\" and \"Reject\" need a reason.",
+  "fixAdmin.taxonomy.readOnlyNotice": "You are viewing the taxonomy read-only. Creating/cloning/importing/exporting versions, adding, editing or deleting concepts and switching the active version is the interview expert's job.",
+  "fixAdmin.taxonomy.readOnlyCell": "Read-only",
+  "expert.crumb": "Expert",
   "fixAdmin.ops.qb.readOnlyNotice": "You are viewing the Question Bank read-only. Adding, importing, editing, publishing, approving or retiring questions is the interview expert's job.",
   "fixAdmin.ops.qb.disableSelected": "Emergency-disable selected",
   "fixAdmin.ops.qb.disableConfirmTitle": "Emergency disable",

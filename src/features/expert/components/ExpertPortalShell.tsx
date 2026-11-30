@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, FileQuestion, ListOrdered, LogOut, Menu, UserRound, X } from "lucide-react";
+import { Activity, FileQuestion, ListOrdered, LogOut, Menu, Tags, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@components/shared/BrandLogo";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -16,6 +16,7 @@ const NAV = [
   { href: "/expert/question-bank", label: "Ngân hàng câu hỏi", Icon: FileQuestion },
   { href: "/expert/rubrics", label: "Rubric", Icon: ListOrdered },
   { href: "/expert/interview-blueprints", label: "Blueprint phỏng vấn", Icon: ListOrdered },
+  { href: "/expert/taxonomy", label: "Taxonomy", Icon: Tags },
 ];
 
 function initials(value: string) {

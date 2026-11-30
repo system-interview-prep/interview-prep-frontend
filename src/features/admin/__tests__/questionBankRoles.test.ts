@@ -10,6 +10,7 @@ describe("admin access by role", () => {
     expect(canOpenAdminPath("/admin/users", ["QUESTION_AUTHOR"])).toBe(false);
     expect(canOpenAdminPath("/admin/question-bank/abc", ["QUESTION_AUTHOR"])).toBe(true);
     expect(canOpenAdminPath("/admin/rubrics", ["QUESTION_AUTHOR"])).toBe(true);
+    expect(canOpenAdminPath("/admin/taxonomy", ["QUESTION_AUTHOR"])).toBe(true);
     expect(canOpenAdminPath("/admin/question-quality", ["QUESTION_AUTHOR"])).toBe(false);
     // The interview expert configures the interview blueprint (stage policy).
     expect(canOpenAdminPath("/admin/interview-blueprints/v1", ["QUESTION_AUTHOR"])).toBe(true);
