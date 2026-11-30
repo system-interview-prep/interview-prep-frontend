@@ -35,6 +35,7 @@ export default function QuestionImportClient() {
   const importIdParam = useSearchParams().get("importId");
   const enumLabel = (key: string, fallback: string) => { const text = t(key); return text && text !== key ? text : fallback; };
   const [rowPage, setRowPage] = useState(1);
+  const [onlyErrors, setOnlyErrors] = useState(false);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [message, setMessage] = useState("");
@@ -98,7 +99,10 @@ export default function QuestionImportClient() {
   const errorText = (item: { field: string; code: string }) => `${item.field}: ${enumLabel(`fixAdmin.qbImport.errCode.${item.code}`, item.code)}`;
   const warningText = (item: { field: string; code: string; detail?: string }) => `${enumLabel(`fixAdmin.qbImport.warnCode.${item.code}`, item.code)}${item.detail ? `: ${item.detail}` : ""}`;
   const rowHref = (row: ImportRow) => `${basePath}/question-bank/import/${encodeURIComponent(summary?.importId ?? "")}/rows/${encodeURIComponent(row.rowId)}`;
-  const pagedRows = rows.slice((rowPage - 1) * ROW_PAGE_SIZE, rowPage * ROW_PAGE_SIZE);
+  const errorCount = rows.filter((row) => row.status === "ERROR").length;
+  const visibleRows = onlyErrors ? rows.filter((row) => row.status === "ERROR") : rows;
+  const pagedRows = visibleRows.slice((rowPage - 1) * ROW_PAGE_SIZE, rowPage * ROW_PAGE_SIZE);
+  const toggleErrors = () => { setOnlyErrors((v) => !v); setRowPage(1); };
   const statusTone = (status: string) =>
     status === "ERROR" ? "bg-red-50 text-red-700"
       : status === "VALID" || status === "ACTIVE" ? "bg-emerald-50 text-emerald-700"
@@ -123,7 +127,10 @@ export default function QuestionImportClient() {
     </div>
     {summary && <div className="overflow-hidden rounded-2xl border border-[#DCE4F3] bg-white">
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <p className="min-w-0 text-sm font-bold text-[#14244B]">{fmt(t("fixAdmin.qbImport.summary"), { valid: summary.validRows, errors: summary.errorRows, total: summary.totalRows })}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <p className="min-w-0 text-sm font-bold text-[#14244B]">{fmt(t("fixAdmin.qbImport.summary"), { valid: summary.validRows, errors: summary.errorRows, total: summary.totalRows })}</p>
+          {errorCount > 0 && <button type="button" onClick={toggleErrors} aria-pressed={onlyErrors} className={`rounded-full border px-3 py-1 text-xs font-semibold ${onlyErrors ? "border-red-300 bg-red-50 text-red-700" : "border-[#F3C4C4] bg-white text-[#B42323] hover:bg-[#FFF8F8]"}`}>{onlyErrors ? t("fixAdmin.qbImport.showAll") : fmt(t("fixAdmin.qbImport.showErrors"), { n: errorCount })}</button>}
+        </div>
         {summary.status !== "COMMITTED" && <button type="button" onClick={commit} disabled={committing || summary.errorRows > 0} className="shrink-0 self-start rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:self-auto">{committing ? t("fixAdmin.qbImport.committing") : t("fixAdmin.qbImport.commit")}</button>}
       </div>
       <div className="overflow-x-auto border-t border-[#EAEFF8]">
@@ -148,7 +155,7 @@ export default function QuestionImportClient() {
           </tr>)}</tbody>
         </table>
       </div>
-      {rows.length > ROW_PAGE_SIZE && <div className="border-t border-[#EAEFF8] bg-[#F8FAFC] px-4 py-3 sm:px-6"><Pagination page={rowPage} pageSize={ROW_PAGE_SIZE} total={rows.length} onPageChange={setRowPage} /></div>}
+      {visibleRows.length > ROW_PAGE_SIZE && <div className="border-t border-[#EAEFF8] bg-[#F8FAFC] px-4 py-3 sm:px-6"><Pagination page={rowPage} pageSize={ROW_PAGE_SIZE} total={visibleRows.length} onPageChange={setRowPage} /></div>}
     </div>}
   </div>;
 }
