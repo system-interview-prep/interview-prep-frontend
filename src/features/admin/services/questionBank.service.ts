@@ -157,7 +157,17 @@ export type ImportRowPatch = {
 export type ImportCommitRow = { rowId: string; rowNumber: number; questionId: string; questionVersionId: string; status: string; warnings: Array<{ field: string; code: string; detail?: string }> };
 export type ImportCommitResponse = { importId: string; status: string; created: ImportCommitRow[]; activated: number; drafts: number; errors: number };
 
+/** Live state of the question-bank embedding pipeline (Core question_bank/embeddings.py). */
+export type EmbeddingStatus = {
+  enabled: boolean; model: string; dimension: number;
+  activeVersions: number; embedded: number; stale: number; missing: number;
+  lastEmbeddedAt: string | null; byModel: Array<{ model: string; count: number }>;
+  plannerUsesEmbeddings: boolean;
+};
+
 export const questionBankApi = {
+  embeddingStatus: () => api.get<EmbeddingStatus>("/admin/question-bank/embeddings/status"),
+  reindexEmbeddings: (force = false) => api.post<{ queued: boolean; force: boolean }>("/admin/question-bank/embeddings/reindex", { force }),
   list: (params: QuestionListParams = {}) =>
     api.get<QuestionListResponse>("/admin/question-bank/questions", { params }),
   /** Expert: soft-remove questions from the active bank. */
