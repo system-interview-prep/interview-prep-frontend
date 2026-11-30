@@ -129,6 +129,7 @@ export default function AdminTaxonomyClient() {
   /** Reloads; keeps the working version when it still exists, else the active one. */
   const load = async (prefer?: string) => {
     setState("loading");
+    taxonomyApi.invalidateActive();
     try {
       const [activeRes, versionsRes] = await Promise.all([taxonomyApi.active(), taxonomyApi.versions()]);
       const active = activeRes.data;

@@ -28,7 +28,24 @@ export type ActiveTaxonomy = {
 };
 export type TaxonomyVersion = { version: string; priority: number; isActive: boolean; publishedAt?: string | null };
 
+const ACTIVE_TTL_MS = 5 * 60 * 1000;
+let activeCache: { at: number; promise: Promise<{ data: ActiveTaxonomy }> } | null = null;
+
 export const taxonomyApi = {
+  /**
+   * The active taxonomy, kept for a few minutes: the question editors open it on
+   * every page and it changes rarely. Management screens call `active()` directly.
+   */
+  activeCached: () => {
+    const now = Date.now();
+    if (!activeCache || now - activeCache.at > ACTIVE_TTL_MS) {
+      const promise = api.get<ActiveTaxonomy>("/admin/taxonomy/active");
+      activeCache = { at: now, promise };
+      promise.catch(() => { if (activeCache?.promise === promise) activeCache = null; });
+    }
+    return activeCache.promise;
+  },
+  invalidateActive: () => { activeCache = null; },
   downloadTemplate: () => api.get("/admin/taxonomy/template", { responseType: "blob" }),
   active: () => api.get<ActiveTaxonomy>("/admin/taxonomy/active"),
   versions: () => api.get<{ items: TaxonomyVersion[] }>("/admin/taxonomy/versions"),

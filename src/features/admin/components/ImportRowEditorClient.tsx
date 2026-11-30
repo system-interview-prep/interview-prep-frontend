@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@components/shared/ConfirmDialog";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -63,7 +63,7 @@ export default function ImportRowEditorClient({ importId, rowId }: { importId: s
   useEffect(() => {
     let cancelled = false;
     setState("loading");
-    Promise.all([questionBankApi.getImport(importId), questionBankApi.getImportRow(importId, rowId), taxonomyApi.active()])
+    Promise.all([questionBankApi.getImport(importId), questionBankApi.getImportRow(importId, rowId), taxonomyApi.activeCached()])
       .then(([importRes, rowRes, taxonomyRes]) => {
         if (cancelled) return;
         setSummary(importRes.data); setRow(rowRes.data); setForm(formOf(rowRes.data));
@@ -80,7 +80,8 @@ export default function ImportRowEditorClient({ importId, rowId }: { importId: s
   }, [concepts]);
 
   const editable = summary?.status === "READY_FOR_REVIEW";
-  const importHref = `${basePath}/question-bank/import?importId=${encodeURIComponent(importId)}`;
+  const backQuery = useSearchParams();
+  const importHref = `${basePath}/question-bank/import?importId=${encodeURIComponent(importId)}${backQuery.get("page") ? `&page=${encodeURIComponent(backQuery.get("page") as string)}` : ""}${backQuery.get("errors") === "1" ? "&errors=1" : ""}`;
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => (current ? { ...current, [key]: value } : current));
   const updatePoint = (index: number, patch: Partial<Point>) => setForm((current) => current ? { ...current, points: current.points.map((point, i) => (i === index ? { ...point, ...patch } : point)) } : current);
 

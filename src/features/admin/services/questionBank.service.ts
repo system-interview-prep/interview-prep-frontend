@@ -143,6 +143,9 @@ export type CreateQuestionDraftPayload = {
 };
 
 export type ImportSummary = { importId: string; status: string; totalRows: number; validRows: number; warningRows: number; errorRows: number };
+/** One line of the staged-row list: no payload, the editor page reads the full row. */
+export type ImportRowListItem = { rowId: string; rowNumber: number; status: string; stableKey: string; canonicalText: string; errors: Array<{ field: string; code: string }>; warnings: Array<{ field: string; code: string; detail?: string }>; questionId?: string | null };
+export type ImportRowsPage = { items: ImportRowListItem[]; page: number; pageSize: number; total: number; counts: Record<string, number> };
 export type ImportRow = { rowId: string; rowNumber: number; status: string; payload: Record<string, unknown>; errors: Array<{ field: string; code: string }>; warnings: Array<{ field: string; code: string; detail?: string }>; questionId?: string | null };
 /** Fields Core lets the expert change on a staged row (import_service.EDITABLE_FIELDS). */
 export type ImportRowPatch = {
@@ -196,7 +199,8 @@ export const questionBankApi = {
   uploadImport: (file: File) => { const body = new FormData(); body.append("file", file); return api.post<ImportSummary>("/admin/question-bank/imports", body); },
   getImport: (importId: string) => api.get<ImportSummary>(`/admin/question-bank/imports/${encodeURIComponent(importId)}`),
   getImportRow: (importId: string, rowId: string) => api.get<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`),
-  getImportRows: (importId: string) => api.get<{ items: ImportRow[] }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows`),
+  getImportRows: (importId: string, params: { page: number; pageSize: number; status?: "VALID" | "ERROR" | "COMMITTED" }) =>
+    api.get<ImportRowsPage>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows`, { params }),
   patchImportRow: (importId: string, rowId: string, payload: ImportRowPatch) => api.patch<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`, payload),
   deleteImportRow: (importId: string, rowId: string) => api.delete<{ rowId: string; deleted: boolean; totalRows: number }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`),
   downloadImportReport: (importId: string) => api.get(`/admin/question-bank/imports/${encodeURIComponent(importId)}/report`, { responseType: "blob" }),
