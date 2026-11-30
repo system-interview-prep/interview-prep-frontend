@@ -10,7 +10,7 @@
 export const QUESTION_BANK_ROLES = ["QUESTION_AUTHOR"] as const;
 
 /** Pages the interview expert (QUESTION_AUTHOR) can use (their APIs accept that role). */
-const QUESTION_BANK_PAGES = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy", "/admin/profile"];
+const QUESTION_BANK_PAGES = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy", "/admin/question-quality", "/admin/profile"];
 
 const upper = (roles: readonly string[] | null | undefined) => (roles ?? []).map((role) => role.toUpperCase());
 
@@ -41,7 +41,7 @@ export function adminHomePath(roles: readonly string[] | null | undefined): stri
 
 /** Map legacy admin links from the expert's shared QBank components into the expert portal. */
 export function expertPathFromAdminPath(path: string): string {
-  const expertAreas = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy"];
+  const expertAreas = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy", "/admin/question-quality"];
   const area = expertAreas.find((prefix) => path === prefix || path.startsWith(`${prefix}/`));
   return area ? path.replace(/^\/admin/, "/expert") : "/expert/dashboard";
 }

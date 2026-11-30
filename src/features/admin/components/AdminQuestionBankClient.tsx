@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, FileQuestion, Inbox, RotateCcw, Search, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { ChartColumn, Download, FileQuestion, Inbox, RotateCcw, Search, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { Pagination } from "@components/shared/Pagination";
@@ -211,6 +211,7 @@ export default function AdminQuestionBankClient() {
       breadcrumbs={[{ label: "Quản trị", href: `${basePath}/dashboard` }, { label: t("admin.sidebar.questionBank") }]}
       statusBadge={<AdminStatusBadge status={state === "error" ? "error" : "info"} label={pending ? t("admin.common.loading") : admin ? t("admin.common.readOnly") : t("fixAdmin.ops.common.fromCore")} />}
       primaryAction={<div className="flex flex-wrap gap-2">
+        <Link href={`${basePath}/question-quality`} className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE4F3] bg-white px-3.5 py-2 text-xs font-semibold text-[#14244B] hover:bg-[#F8FAFC]"><ChartColumn className="size-3.5" aria-hidden="true" />{t("adminOps.quality.title")}</Link>
         <Link href={`${basePath}/question-bank/insights`} className="inline-flex items-center gap-1.5 rounded-full border border-[#F3DFB0] bg-[#FFFBF2] px-3.5 py-2 text-xs font-semibold text-[#8A5A00] hover:bg-[#FFF6E0]"><Sparkles className="size-3.5" aria-hidden="true" />{t("bankAi.title")}</Link>
         {abilities.import && <Link href={`${basePath}/question-bank/import`} className="rounded-full border border-[#DCE4F3] bg-white px-3.5 py-2 text-xs font-semibold text-[#14244B] hover:bg-[#F8FAFC]">{t("fixAdmin.ops.qb.import")}</Link>}
         {abilities.add && <Link href={`${basePath}/question-bank/new`} className="rounded-full bg-[#204195] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#183275]">{t("fixAdmin.ops.qb.add")}</Link>}
