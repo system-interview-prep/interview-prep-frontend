@@ -1,58 +1,17 @@
 "use client";
 
-import { ChangeEvent, useState } from "react";
+import { ChangeEvent, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Pagination } from "@components/shared/Pagination";
 import AdminPageHeader from "@features/admin/components/primitives/AdminPageHeader";
 import AdminStatusBadge from "@features/admin/components/primitives/AdminStatusBadge";
-import AdminModal from "@features/admin/components/primitives/AdminModal";
 import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { questionBankApi, type ImportCommitResponse, type ImportRow, type ImportSummary } from "@features/admin/services/questionBank.service";
 
 const ROW_PAGE_SIZE = 20;
-
-type Point = { description?: string; text?: string; importance?: string };
-type Criterion = { name?: string; stableKey?: string; weight?: string | number; description?: string };
-
-const asList = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
-const asText = (value: unknown): string => (value === null || value === undefined ? "" : String(value));
-
-/** What one parsed row will become, read from the normalized payload the server kept. */
-function ImportRowDetail({ row, t }: { row: ImportRow; t: (key: string) => string }) {
-  const p = row.payload;
-  const points = asList<Point>(p.expected_points);
-  const criteria = asList<Criterion>(p.rubric_criteria);
-  const ids = (key: string) => asList<string>(p[key]).join(", ");
-  const field = (label: string, value: string) => value ? <div className="min-w-0"><dt className="text-[11px] font-bold uppercase text-[#607096]">{label}</dt><dd className="mt-0.5 text-sm text-[#14244B] [overflow-wrap:anywhere]">{value}</dd></div> : null;
-  return <div className="space-y-4 text-sm">
-    <p className="rounded-xl bg-[#F8FAFC] p-3 text-base font-semibold text-[#14244B] [overflow-wrap:anywhere]">{asText(p.canonical_text)}</p>
-    {asText(p.objective) && <p className="text-[#33446B] [overflow-wrap:anywhere]"><span className="font-semibold">{t("fixAdmin.qbImport.detail.objective")}:</span> {asText(p.objective)}</p>}
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {field(t("fixAdmin.qbImport.detail.type"), asText(p.question_type))}
-      {field(t("fixAdmin.qbImport.detail.difficulty"), asText(p.difficulty_band))}
-      {field(t("fixAdmin.qbImport.detail.locale"), asText(p.canonical_locale))}
-      {field(t("fixAdmin.qbImport.detail.seconds"), [p.thinking_seconds, p.soft_answer_seconds, p.hard_answer_seconds].map(asText).filter(Boolean).join(" / "))}
-      {field(t("fixAdmin.qbImport.detail.competency"), asText(p.primary_competency_id))}
-      {field(t("fixAdmin.qbImport.detail.skills"), ids("skill_ids"))}
-      {field(t("fixAdmin.qbImport.detail.supporting"), ids("supporting_competency_ids"))}
-      {field(t("fixAdmin.qbImport.detail.roles"), ids("target_role_ids"))}
-      {field(t("fixAdmin.qbImport.detail.taxonomyVersion"), asText(p.taxonomy_version))}
-    </dl>
-    {points.length > 0 && <div>
-      <h3 className="text-[11px] font-bold uppercase text-[#607096]">{t("fixAdmin.qbImport.detail.points")} ({points.length})</h3>
-      <ul className="mt-1 space-y-1">{points.map((point, index) => <li key={index} className="flex gap-2 [overflow-wrap:anywhere]"><span className={`shrink-0 rounded-full px-2 text-[11px] font-semibold ${point.importance === "BONUS" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>{point.importance || "CORE"}</span><span>{point.description || point.text}</span></li>)}</ul>
-    </div>}
-    {criteria.length > 0 && <div>
-      <h3 className="text-[11px] font-bold uppercase text-[#607096]">{t("fixAdmin.qbImport.detail.rubric")} ({criteria.length})</h3>
-      <ul className="mt-1 space-y-1">{criteria.map((c, index) => <li key={index} className="[overflow-wrap:anywhere]"><span className="font-semibold">{c.name || c.stableKey}</span>{c.weight !== undefined && <span className="text-[#607096]"> · {asText(c.weight)}</span>}{c.description && <span className="text-[#33446B]"> — {c.description}</span>}</li>)}</ul>
-    </div>}
-    {asText(p.rubric_key) && !criteria.length && <p className="text-[#33446B]"><span className="font-semibold">{t("fixAdmin.qbImport.detail.rubric")}:</span> {asText(p.rubric_key)}</p>}
-    {asList<string>(p.source_refs).length > 0 && <p className="text-xs text-[#607096] [overflow-wrap:anywhere]">{t("fixAdmin.qbImport.detail.sources")}: {asList<string>(p.source_refs).join(", ")}</p>}
-    {row.errors.length > 0 && <ul className="rounded-xl border border-red-100 bg-red-50 p-3 text-red-700">{row.errors.map((e, i) => <li key={i}>{e.field}: {e.code}</li>)}</ul>}
-  </div>;
-}
 
 /**
  * Row list after a commit: a row that went live shows ACTIVE, one created as a
@@ -72,9 +31,10 @@ export function rowsAfterCommit(rows: ImportRow[], commit: ImportCommitResponse)
 export default function QuestionImportClient() {
   const { t } = useLanguage();
   const basePath = useAdminBasePath();
+  const router = useRouter();
+  const importIdParam = useSearchParams().get("importId");
   const enumLabel = (key: string, fallback: string) => { const text = t(key); return text && text !== key ? text : fallback; };
   const [rowPage, setRowPage] = useState(1);
-  const [detailRow, setDetailRow] = useState<ImportRow | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [message, setMessage] = useState("");
@@ -96,10 +56,20 @@ export default function QuestionImportClient() {
     } finally { setDownloading(false); }
   }
 
+  useEffect(() => {
+    if (!importIdParam || importIdParam === summary?.importId) return;
+    let cancelled = false;
+    Promise.all([questionBankApi.getImport(importIdParam), questionBankApi.getImportRows(importIdParam)])
+      .then(([summaryRes, rowsRes]) => { if (!cancelled) { setSummary(summaryRes.data); setRows(rowsRes.data.items); } })
+      .catch(() => { if (!cancelled) setMessage(t("fixAdmin.qbImport.loadFailed")); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importIdParam]);
+
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; if (!file) return;
     const input = event.target;
-    try { const { data } = await questionBankApi.uploadImport(file); setSummary(data); const response = await questionBankApi.getImportRows(data.importId); setRows(response.data.items); setRowPage(1); setMessage(t("fixAdmin.qbImport.parsed")); }
+    try { const { data } = await questionBankApi.uploadImport(file); setSummary(data); const response = await questionBankApi.getImportRows(data.importId); setRows(response.data.items); setRowPage(1); setMessage(t("fixAdmin.qbImport.parsed")); router.replace(`${basePath}/question-bank/import?importId=${encodeURIComponent(data.importId)}`); }
     catch (error: unknown) { setMessage((error as { response?: { data?: { message?: string } } }).response?.data?.message || t("fixAdmin.qbImport.uploadFailed")); }
     finally { input.value = ""; }
   }
@@ -127,6 +97,7 @@ export default function QuestionImportClient() {
   const rowStatus = (value: string) => enumLabel(`fixAdmin.qbImport.rowStatus.${value}`, value);
   const errorText = (item: { field: string; code: string }) => `${item.field}: ${enumLabel(`fixAdmin.qbImport.errCode.${item.code}`, item.code)}`;
   const warningText = (item: { field: string; code: string; detail?: string }) => `${enumLabel(`fixAdmin.qbImport.warnCode.${item.code}`, item.code)}${item.detail ? `: ${item.detail}` : ""}`;
+  const rowHref = (row: ImportRow) => `${basePath}/question-bank/import/${encodeURIComponent(summary?.importId ?? "")}/rows/${encodeURIComponent(row.rowId)}`;
   const pagedRows = rows.slice((rowPage - 1) * ROW_PAGE_SIZE, rowPage * ROW_PAGE_SIZE);
   const statusTone = (status: string) =>
     status === "ERROR" ? "bg-red-50 text-red-700"
@@ -163,10 +134,10 @@ export default function QuestionImportClient() {
             <td className="max-w-[260px] px-4 py-3 font-mono [overflow-wrap:anywhere]">
               {row.questionId
                 ? <Link href={`${basePath}/question-bank/${row.questionId}`} className="font-semibold text-[#204195] hover:underline" title={t("fixAdmin.qbImport.openQuestion")}>{String(row.payload.stable_key || "—")}</Link>
-                : String(row.payload.stable_key || "—")}
+                : <Link href={rowHref(row)} className="font-semibold text-[#204195] hover:underline" title={t("fixAdmin.qbImport.viewDetail")}>{String(row.payload.stable_key || "—")}</Link>}
             </td>
             <td className="max-w-[420px] px-4 py-3">
-              <button type="button" onClick={() => setDetailRow(row)} title={t("fixAdmin.qbImport.viewDetail")} className="line-clamp-2 text-left text-[#14244B] hover:text-[#204195] hover:underline [overflow-wrap:anywhere]">{String(row.payload.canonical_text || "—")}</button>
+              <Link href={row.questionId ? `${basePath}/question-bank/${row.questionId}` : rowHref(row)} title={t("fixAdmin.qbImport.viewDetail")} className="line-clamp-2 text-[#14244B] hover:text-[#204195] hover:underline [overflow-wrap:anywhere]">{String(row.payload.canonical_text || "—")}</Link>
             </td>
             <td className="whitespace-nowrap px-4 py-3"><span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone(row.status)}`}>{rowStatus(row.status)}</span></td>
             <td className="px-4 py-3 break-words [overflow-wrap:anywhere]">
@@ -179,16 +150,5 @@ export default function QuestionImportClient() {
       </div>
       {rows.length > ROW_PAGE_SIZE && <div className="border-t border-[#EAEFF8] bg-[#F8FAFC] px-4 py-3 sm:px-6"><Pagination page={rowPage} pageSize={ROW_PAGE_SIZE} total={rows.length} onPageChange={setRowPage} /></div>}
     </div>}
-    <AdminModal
-      open={detailRow !== null}
-      onClose={() => setDetailRow(null)}
-      size="lg"
-      title={detailRow ? `${t("fixAdmin.qbImport.colRow")} ${detailRow.rowNumber} · ${String(detailRow.payload.stable_key || "")}` : ""}
-      description={detailRow ? rowStatus(detailRow.status) : undefined}
-      closeLabel={t("fixAdmin.qbImport.back")}
-      footer={detailRow?.questionId ? <Link href={`${basePath}/question-bank/${detailRow.questionId}`} className="rounded-xl bg-[#204195] px-4 py-2 text-sm font-semibold text-white">{t("fixAdmin.qbImport.openQuestion")}</Link> : undefined}
-    >
-      {detailRow && <ImportRowDetail row={detailRow} t={t} />}
-    </AdminModal>
   </div>;
 }

@@ -144,6 +144,13 @@ export type CreateQuestionDraftPayload = {
 
 export type ImportSummary = { importId: string; status: string; totalRows: number; validRows: number; warningRows: number; errorRows: number };
 export type ImportRow = { rowId: string; rowNumber: number; status: string; payload: Record<string, unknown>; errors: Array<{ field: string; code: string }>; warnings: Array<{ field: string; code: string; detail?: string }>; questionId?: string | null };
+/** Fields Core lets the expert change on a staged row (import_service.EDITABLE_FIELDS). */
+export type ImportRowPatch = {
+  canonical_text?: string; objective?: string; question_type?: string; difficulty_band?: string;
+  primary_competency_id?: string; skill_ids?: string[]; supporting_competency_ids?: string[]; target_role_ids?: string[];
+  expected_points?: Array<{ stable_key: string; description: string; importance: "CORE" | "BONUS" }>;
+  thinking_seconds?: number; soft_answer_seconds?: number; hard_answer_seconds?: number;
+};
 export type ImportCommitRow = { rowId: string; rowNumber: number; questionId: string; questionVersionId: string; status: string; warnings: Array<{ field: string; code: string; detail?: string }> };
 export type ImportCommitResponse = { importId: string; status: string; created: ImportCommitRow[]; activated: number; drafts: number; errors: number };
 
@@ -187,8 +194,10 @@ export const questionBankApi = {
     api.post<{ questionId: string; questionVersionId: string; version: string; status: string }>("/admin/question-bank/questions/drafts", payload),
   downloadImportTemplate: (format: "csv" | "xlsx") => api.get(`/admin/question-bank/imports/template?format=${format}`, { responseType: "blob" }),
   uploadImport: (file: File) => { const body = new FormData(); body.append("file", file); return api.post<ImportSummary>("/admin/question-bank/imports", body); },
+  getImport: (importId: string) => api.get<ImportSummary>(`/admin/question-bank/imports/${encodeURIComponent(importId)}`),
+  getImportRow: (importId: string, rowId: string) => api.get<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`),
   getImportRows: (importId: string) => api.get<{ items: ImportRow[] }>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows`),
-  patchImportRow: (importId: string, rowId: string, payload: Record<string, unknown>) => api.patch(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`, payload),
+  patchImportRow: (importId: string, rowId: string, payload: ImportRowPatch) => api.patch<ImportRow>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/rows/${encodeURIComponent(rowId)}`, payload),
   downloadImportReport: (importId: string) => api.get(`/admin/question-bank/imports/${encodeURIComponent(importId)}/report`, { responseType: "blob" }),
   commitImport: (importId: string, idempotencyKey: string) => api.post<ImportCommitResponse>(`/admin/question-bank/imports/${encodeURIComponent(importId)}/commit`, undefined, { headers: { "Idempotency-Key": idempotencyKey } }),
 };
