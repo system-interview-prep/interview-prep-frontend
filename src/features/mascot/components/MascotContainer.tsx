@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import FoxAvatar, { type FoxAvatarPose } from "./FoxAvatar";
 import { ViEventBubble, ViHandoffBubble, ViJourneyPanel, ViTipsPanel } from "./ViPanels";
 import type { MascotMood } from "../types";
@@ -19,6 +19,19 @@ const BUBBLE_LINGER_MS = 8000;
 const EVENT_LINGER_MS = 12000;
 const SEEN_KEY = "assistant.seen_routes";
 const ANNOUNCED_KEY = "vi.announced";
+const COMPACT_KEY = "assistant.compact";
+const BOTTOM_KEY = "assistant.bottom";
+// Dragging Vi: keep this much of the launcher on screen, and treat pointer
+// travel below the threshold as a click rather than a drag.
+const DRAG_MARGIN_PX = 8;
+const LAUNCHER_HEIGHT_PX = 72;
+const DRAG_THRESHOLD_PX = 4;
+
+/** The offset that keeps the launcher inside the window, exported for tests. */
+export function clampBottom(bottom: number): number {
+  const max = Math.max(DRAG_MARGIN_PX, window.innerHeight - LAUNCHER_HEIGHT_PX - DRAG_MARGIN_PX);
+  return Math.min(Math.max(bottom, DRAG_MARGIN_PX), max);
+}
 
 const POSE_BY_MOOD: Partial<Record<MascotMood, FoxAvatarPose>> = {
   happy: "sparkle",
@@ -85,12 +98,79 @@ export function MascotContainer({
   const pathname = usePathname() || "";
   const panelId = useId();
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [mutedRaw, setMutedRaw] = useLocalStorageValue("assistant.muted");
   const muted = mutedRaw === "1";
   const [announcedRaw, setAnnouncedRaw] = useLocalStorageValue(ANNOUNCED_KEY);
   const announced = useMemo(() => parseIds(announcedRaw), [announcedRaw]);
   const [bubble, setBubble] = useState<Bubble | null>(null);
+  // Collapsed to the avatar alone, and moved up or down: the candidate says
+  // where Vi may sit so it never covers the page. Both are kept per browser.
+  const [compactRaw, setCompactRaw] = useLocalStorageValue(COMPACT_KEY);
+  const compact = compactRaw === "1";
+  const [bottomRaw, setBottomRaw] = useLocalStorageValue(BOTTOM_KEY);
+  const [liveBottom, setLiveBottom] = useState<number | null>(null);
+  const storedBottom = bottomRaw !== null && Number.isFinite(Number(bottomRaw)) ? Number(bottomRaw) : null;
+  const bottomPx = liveBottom ?? storedBottom;
+  const drag = useRef<{ pointerId: number; startY: number; startBottom: number; moved: boolean } | null>(null);
+
+  const moveTo = (bottom: number) => {
+    const next = clampBottom(bottom);
+    setLiveBottom(next);
+    setBottomRaw(String(next));
+  };
+
+  // A shorter window must not leave Vi above the top edge.
+  useEffect(() => {
+    if (bottomPx === null) return;
+    const onResize = () => {
+      if (clampBottom(bottomPx) !== bottomPx) moveTo(bottomPx);
+    };
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // moveTo is stable enough: it only closes over the two state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bottomPx]);
+
+  // The panel opens above the launcher on wide screens: if Vi was dragged
+  // high, pull it back down until the whole panel is on screen.
+  useEffect(() => {
+    if (!open || bottomPx === null) return;
+    const top = containerRef.current?.getBoundingClientRect().top;
+    if (top === undefined || top >= DRAG_MARGIN_PX) return;
+    moveTo(bottomPx + top - DRAG_MARGIN_PX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, bottomPx]);
+
+  const onLauncherPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const startBottom = bottomPx ?? (rect ? window.innerHeight - rect.bottom : DRAG_MARGIN_PX);
+    drag.current = { pointerId: event.pointerId, startY: event.clientY, startBottom, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onLauncherPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const state = drag.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    const dy = state.startY - event.clientY;
+    if (!state.moved && Math.abs(dy) < DRAG_THRESHOLD_PX) return;
+    state.moved = true;
+    setLiveBottom(clampBottom(state.startBottom + dy));
+  };
+  const onLauncherPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const state = drag.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (state.moved) {
+      moveTo(state.startBottom + (state.startY - event.clientY));
+      return; // the click that follows must not open the panel
+    }
+    drag.current = null;
+  };
 
   // A new event from the journey: announce it once, one bubble at a time.
   const nextEvent = journey?.events.find((event) => !announced.has(event.id)) ?? null;
@@ -169,7 +249,11 @@ export function MascotContainer({
   };
 
   return (
-    <div className={cn("fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 md:bottom-6 md:right-6", className)}>
+    <div
+      ref={containerRef}
+      className={cn("fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 md:bottom-6 md:right-6", className)}
+      style={bottomPx !== null ? { bottom: bottomPx } : undefined}
+    >
       {open ? (
         <>
           <button
@@ -250,55 +334,82 @@ export function MascotContainer({
         </div>
       ) : null}
 
-      <button
-        ref={launcherRef}
-        type="button"
-        onClick={() => {
-          setBubble(null);
-          setOpen((value) => !value);
-        }}
-        aria-label={fillLine(t("guide.openWith"), { status: statusText })}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        className={cn(
-          // Phones: only the avatar (and the count), so the button does not sit on
-          // the page's content; the name and status show from sm up.
-          "group relative flex h-14 items-center gap-2.5 rounded-full bg-white px-1 shadow-[0_12px_30px_-14px_rgba(20,36,75,0.5)] sm:pl-1 sm:pr-4 transition-transform duration-200 ease-out hover:-translate-y-0.5 active:scale-95 motion-reduce:transition-none",
-          status === "error"
-            ? "bg-[#FFF5F5] ring-2 ring-[#C43B3B]"
-            : status === "open"
-              ? "ring-1 ring-[#F1C9A5]"
-              : status === "busy"
-                ? "ring-2 ring-[#204195]"
-                : "ring-1 ring-[#C9D6F5]",
-          open && "hidden sm:flex",
-        )}
-      >
-        <FoxAvatar size={60} pose={pose} className="-mt-3.5" />
-        <span className="hidden flex-col items-start leading-tight sm:flex">
-          <span className="text-[13px] font-bold text-[#14244B]">{t("guide.name")}</span>
-          <span
-            className={cn(
-              "text-[12px]",
-              status === "error"
-                ? "font-semibold text-[#A12E2E]"
-                : status === "open"
-                  ? "font-semibold text-[#A14B0B]"
-                  : "text-[#4A5878]",
-            )}
-          >
-            {statusText}
+      <div className={cn("relative", open && "hidden sm:block")}>
+        <button
+          ref={launcherRef}
+          type="button"
+          onClick={(event) => {
+            // A click that ends a drag is swallowed; a keyboard activation
+            // (detail 0) always counts, so Enter is never lost to a stale drag.
+            if (event.detail !== 0 && drag.current?.moved) {
+              drag.current = null;
+              return;
+            }
+            setBubble(null);
+            setOpen((value) => !value);
+          }}
+          onPointerDown={onLauncherPointerDown}
+          onPointerMove={onLauncherPointerMove}
+          onPointerUp={onLauncherPointerUp}
+          onPointerCancel={onLauncherPointerUp}
+          title={t("guide.drag")}
+          aria-label={compact ? t("guide.expand") : fillLine(t("guide.openWith"), { status: statusText })}
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          className={cn(
+            // Phones (and the collapsed state) show only the avatar and the
+            // count, so the button does not sit on the page's content.
+            "group relative flex h-14 touch-none select-none items-center gap-2.5 rounded-full bg-white px-1 shadow-[0_12px_30px_-14px_rgba(20,36,75,0.5)] transition-transform duration-200 ease-out hover:-translate-y-0.5 active:scale-95 motion-reduce:transition-none",
+            // Collapsed, the launcher is the same circle phones already show.
+            compact ? "w-14 justify-center" : "sm:pl-1 sm:pr-4",
+            status === "error"
+              ? "bg-[#FFF5F5] ring-2 ring-[#C43B3B]"
+              : status === "open"
+                ? "ring-1 ring-[#F1C9A5]"
+                : status === "busy"
+                  ? "ring-2 ring-[#204195]"
+                  : "ring-1 ring-[#C9D6F5]",
+          )}
+        >
+          <FoxAvatar size={60} pose={pose} className="-mt-3.5" />
+          <span className={cn("hidden flex-col items-start leading-tight", !compact && "sm:flex")}>
+            <span className="text-[13px] font-bold text-[#14244B]">{t("guide.name")}</span>
+            <span
+              className={cn(
+                "text-[12px]",
+                status === "error"
+                  ? "font-semibold text-[#A12E2E]"
+                  : status === "open"
+                    ? "font-semibold text-[#A14B0B]"
+                    : "text-[#4A5878]",
+              )}
+            >
+              {statusText}
+            </span>
           </span>
-        </span>
-        {pending > 0 ? (
-          <span
-            aria-hidden="true"
-            className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-[#C2410C] px-1.5 text-[12px] font-bold text-white ring-2 ring-white sm:static sm:ring-0"
-          >
-            {pending}
-          </span>
-        ) : null}
-      </button>
+          {pending > 0 ? (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-[#C2410C] px-1.5 text-[12px] font-bold text-white ring-2 ring-white",
+                !compact && "sm:static sm:ring-0",
+              )}
+            >
+              {pending}
+            </span>
+          ) : null}
+        </button>
+        {/* Phones already show the avatar alone, so the toggle is for wider screens. */}
+        <button
+          type="button"
+          onClick={() => setCompactRaw(compact ? "0" : "1")}
+          aria-pressed={compact}
+          aria-label={compact ? t("guide.expand") : t("guide.collapse")}
+          className="absolute -left-2 -top-2 hidden h-6 w-6 place-items-center rounded-full bg-white text-[#607096] shadow ring-1 ring-[#C9D6F5] transition-colors hover:bg-[#F0F4FC] hover:text-[#14244B] sm:grid"
+        >
+          {compact ? <Maximize2 className="size-3" aria-hidden="true" /> : <X className="size-3.5" aria-hidden="true" />}
+        </button>
+      </div>
     </div>
   );
 }
