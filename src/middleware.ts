@@ -1,16 +1,23 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+// /admin/login and /expert/login keep the two internal roles at their own portal.
 function isAdminLoginRequest(req: NextRequest) {
-  return req.nextUrl.pathname === "/admin/login";
+  return req.nextUrl.pathname === "/admin/login" || req.nextUrl.pathname === "/expert/login";
 }
 
 function isAdminProtectedRequest(req: NextRequest) {
   return req.nextUrl.pathname.startsWith("/admin") && !isAdminLoginRequest(req);
 }
 
+function isExpertProtectedRequest(req: NextRequest) {
+  return req.nextUrl.pathname.startsWith("/expert") && !isAdminLoginRequest(req);
+}
+
 function isUserProtectedRequest(req: NextRequest) {
   const p = req.nextUrl.pathname;
+  // Allow unauthenticated guests to view the Dashboard demo/preview
+  if (p === "/dashboard") return false;
   return (
     p.startsWith("/dashboard") ||
     p.startsWith("/interview") ||
@@ -27,10 +34,16 @@ function isUserAuthRequest(req: NextRequest) {
   return p === "/login" || p === "/signup";
 }
 
+/**
+ * Routing only, not a security boundary. Both cookies are written by the
+ * client (auth.service.ts): `intervia_session` says someone signed in, `role`
+ * says which console to send them to. Anyone can forge them and reach a page
+ * shell; the data on every page comes from API calls the backend authorizes
+ * with the Bearer token, which never travels in a cookie.
+ */
 export function middleware(req: NextRequest) {
   const role = req.cookies.get("role")?.value?.toLowerCase();
-  const token = req.cookies.get("access_token")?.value;
-  const isAuthenticated = Boolean(token);
+  const isAuthenticated = Boolean(req.cookies.get("intervia_session")?.value);
   const isAdmin = isAuthenticated && role === "admin";
   const isCandidate =
     isAuthenticated &&
@@ -38,10 +51,10 @@ export function middleware(req: NextRequest) {
 
   // 1. /admin/login route
   if (isAdminLoginRequest(req)) {
-    // If already authenticated as ADMIN, redirect to /admin/dashboard
+    // Keep each internal role at its own portal after sign-in.
     if (isAdmin) {
       const targetUrl = req.nextUrl.clone();
-      targetUrl.pathname = "/admin/dashboard";
+      targetUrl.pathname = req.nextUrl.pathname === "/expert/login" ? "/expert/dashboard" : "/admin/dashboard";
       targetUrl.search = "";
       return NextResponse.redirect(targetUrl);
     }
@@ -49,7 +62,23 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Protected /admin/** routes (excluding /admin/login)
+  // 2. Protected expert portal. QUESTION_AUTHOR sessions use the admin routing
+  // cookie for compatibility, while every data request is still checked by Core.
+  if (isExpertProtectedRequest(req)) {
+    if (isAdmin) return NextResponse.next();
+    if (isCandidate) {
+      const dashboardUrl = req.nextUrl.clone();
+      dashboardUrl.pathname = "/dashboard";
+      dashboardUrl.search = "";
+      return NextResponse.redirect(dashboardUrl);
+    }
+    const expertLoginUrl = req.nextUrl.clone();
+    expertLoginUrl.pathname = "/expert/login";
+    expertLoginUrl.searchParams.set("next", req.nextUrl.pathname);
+    return NextResponse.redirect(expertLoginUrl);
+  }
+
+  // 3. Protected /admin/** routes (excluding /admin/login)
   if (isAdminProtectedRequest(req)) {
     if (isAdmin) return NextResponse.next();
 
@@ -68,7 +97,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(adminLoginUrl);
   }
 
-  // 3. User /login or /signup routes
+  // 4. User /login or /signup routes
   if (isUserAuthRequest(req)) {
     if (isAdmin) {
       const adminUrl = req.nextUrl.clone();
@@ -85,7 +114,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 4. Candidate protected routes (/dashboard, /interview, etc.)
+  // 5. Candidate protected routes (/dashboard, /interview, etc.)
   if (isUserProtectedRequest(req)) {
     if (isAuthenticated) return NextResponse.next();
 
@@ -103,6 +132,8 @@ export const config = {
     "/login",
     "/signup",
     "/admin/:path*",
+    "/expert/login",
+    "/expert/:path*",
     "/dashboard",
     "/dashboard/:path*",
     "/interview/:path*",

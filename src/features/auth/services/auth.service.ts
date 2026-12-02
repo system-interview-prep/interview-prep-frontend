@@ -76,6 +76,7 @@ export function getAuthErrorMessage(error: unknown, fallback: string): string {
     if (value.response?.data?.detail) return value.response.data.detail;
     if (value.response?.data?.message) return value.response.data.message;
     if (value.code === "ERR_NETWORK") return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng.";
+    if (value.code === "ECONNABORTED" || value.code === "ETIMEDOUT") return "Máy chủ phản hồi quá lâu. Vui lòng thử lại.";
     return value.message || fallback;
   }
   return fallback;
@@ -89,9 +90,37 @@ export function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-export function setAuthCookies(accessToken: string, role: "admin" | "user"): void {
+/** The one place the access token lives in the browser. */
+export const ACCESS_TOKEN_KEY = "accessToken";
+
+/** Cookie that tells middleware.ts "someone is signed in"; it carries no secret. */
+export const SESSION_HINT_COOKIE = "intervia_session";
+
+/** Browser-only state that must not survive a logout on a shared machine. */
+export const LOGOUT_STORAGE_KEYS = [
+  ACCESS_TOKEN_KEY,
+  "access_token",
+  "token",
+  "auth.googleProfile",
+  "auth.profile",
+  "user-store",
+  "demo.sessions",
+  "demo.cvFiles",
+  "curator.chatInterview.sessionsMeta.v1",
+  "interview.cvScoreContext",
+  "candidate.fit_by_job",
+] as const;
+
+/**
+ * Routing hints for middleware.ts, nothing more. The JWT is deliberately not a
+ * cookie: a non-HttpOnly cookie is readable by any script just like
+ * localStorage, and the API only ever takes it as a Bearer header. The
+ * `role` cookie is written by the client and is not a security boundary;
+ * every /admin/* API call is checked server-side.
+ */
+export function setAuthCookies(role: "admin" | "user"): void {
   if (typeof document === "undefined") return;
-  document.cookie = `access_token=${accessToken}; Path=/; SameSite=Lax; Max-Age=604800`;
+  document.cookie = `${SESSION_HINT_COOKIE}=1; Path=/; SameSite=Lax; Max-Age=604800`;
   document.cookie = `role=${role}; Path=/; SameSite=Lax; Max-Age=604800`;
 }
 
@@ -114,11 +143,20 @@ export function clearAllAuthCookies(): void {
  * @param data AuthResponse from /auth/login or /auth/register or /auth/google
  * @param expectedRole Optional check. If "ADMIN", verifies the user has the ADMIN role.
  */
+export const INTERNAL_ROLES = new Set([
+  "ADMIN",
+  "QUESTION_AUTHOR",
+  "DATA_CURATOR",
+]);
+
 export function completeAuthSession(
   data: AuthResponse,
   expectedRole?: "ADMIN" | "USER"
 ): { user: AuthResponse["user"]; isAdmin: boolean } {
-  const isAdmin = data.user.roles.some((role) => role.toUpperCase() === "ADMIN");
+  // Internal actors (Core's INTERNAL_ACTORS) use the admin console. Core still
+  // enforces each endpoint's roles from the JWT; this only routes the UI, and a
+  // question author or reviewer was otherwise locked out of the question bank.
+  const isAdmin = data.user.roles.some((role) => INTERNAL_ROLES.has(role.toUpperCase()));
 
   if (expectedRole === "ADMIN" && !isAdmin) {
     throw new AuthError(
@@ -130,11 +168,10 @@ export function completeAuthSession(
   const accessToken = data.access_token;
   const picture = pickUserPicture(data.user) || readAuthProfile()?.picture?.trim() || null;
 
-  // Persist tokens and cookies
+  // Persist the token once, and the routing hints
   if (typeof window !== "undefined") {
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("access_token", accessToken);
-    setAuthCookies(accessToken, isAdmin ? "admin" : "user");
+    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+    setAuthCookies(isAdmin ? "admin" : "user");
     writeAuthProfile({
       email: data.user.email,
       name: data.user.name,
@@ -169,13 +206,7 @@ export function performClientLogout(redirectTo: string = "/login"): void {
 
   if (typeof window !== "undefined") {
     try {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("token");
-      localStorage.removeItem("auth.googleProfile");
-      localStorage.removeItem("auth.profile");
-      localStorage.removeItem("user-store");
-      localStorage.removeItem("demo.sessions");
+      for (const key of LOGOUT_STORAGE_KEYS) localStorage.removeItem(key);
       sessionStorage.clear();
       writeAuthProfile(null);
       try {

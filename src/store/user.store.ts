@@ -16,6 +16,12 @@ interface UserState {
   logout: () => void;
 }
 
+/** What survives a reload: never the token, which lives under one localStorage key (auth.service.ts). */
+export const persistedUserState = (state: UserState) => ({
+  currentUser: state.currentUser,
+  isAuthenticated: state.isAuthenticated,
+});
+
 export const useUserStore = create<UserState>()(
   persist(
     set => ({
@@ -29,6 +35,11 @@ export const useUserStore = create<UserState>()(
       logout: () =>
         set({ currentUser: null, token: null, isAuthenticated: false }),
     }),
-    { name: 'user-store' },
+    {
+      name: 'user-store',
+      // The token lives in localStorage under one key (auth.service.ts); it
+      // must not be persisted a second time here.
+      partialize: persistedUserState,
+    },
   ),
 );

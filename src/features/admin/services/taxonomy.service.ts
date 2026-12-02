@@ -1,9 +1,19 @@
 import api from "@/lib/apiClient";
 
+/**
+ * The single taxonomy API client (Core module `taxonomy`). Reads admit ADMIN and
+ * QUESTION_AUTHOR; every mutation is for the interview expert only.
+ */
+
+/** Kinds Core accepts (`CONCEPT_KINDS`); kept open so unknown kinds still type-check. */
+export type TaxonomyConceptKind =
+  | "domain" | "occupation" | "job_family" | "job_role" | "skill" | "competency" | "interview_area"
+  | (string & {});
+
 export type TaxonomyConcept = {
   concept_id: string;
   label: string;
-  kind: string;
+  kind: TaxonomyConceptKind;
   description?: string | null;
   metadata?: Record<string, unknown>;
   is_active: boolean;
@@ -18,7 +28,24 @@ export type ActiveTaxonomy = {
 };
 export type TaxonomyVersion = { version: string; priority: number; isActive: boolean; publishedAt?: string | null };
 
+const ACTIVE_TTL_MS = 5 * 60 * 1000;
+let activeCache: { at: number; promise: Promise<{ data: ActiveTaxonomy }> } | null = null;
+
 export const taxonomyApi = {
+  /**
+   * The active taxonomy, kept for a few minutes: the question editors open it on
+   * every page and it changes rarely. Management screens call `active()` directly.
+   */
+  activeCached: () => {
+    const now = Date.now();
+    if (!activeCache || now - activeCache.at > ACTIVE_TTL_MS) {
+      const promise = api.get<ActiveTaxonomy>("/admin/taxonomy/active");
+      activeCache = { at: now, promise };
+      promise.catch(() => { if (activeCache?.promise === promise) activeCache = null; });
+    }
+    return activeCache.promise;
+  },
+  invalidateActive: () => { activeCache = null; },
   downloadTemplate: () => api.get("/admin/taxonomy/template", { responseType: "blob" }),
   active: () => api.get<ActiveTaxonomy>("/admin/taxonomy/active"),
   versions: () => api.get<{ items: TaxonomyVersion[] }>("/admin/taxonomy/versions"),
