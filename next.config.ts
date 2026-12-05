@@ -73,6 +73,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/jobs/:id",
+        destination: "/dashboard/jobs/:id",
+        permanent: false,
+      },
+      {
         source: "/admin/job_descriptions",
         destination: "/admin/job-descriptions",
         permanent: false,

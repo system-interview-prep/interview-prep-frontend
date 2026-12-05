@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import {
 } from "@features/interview/services/interviewSession.service";
 import { useInterviewTypes } from "@features/interview/services/interviewTypes.service";
 import { InterviewTypePicker } from "@features/interview/components/InterviewTypePicker";
+import { InterviewDocumentUpload } from "@features/interview/components/InterviewDocumentUpload";
 import { jobProfileApi, type JobProfile } from "@features/admin/services/jobProfile.service";
 import { normalizeMatchResult, scoreCvAgainstJobProfile, type CvScoringResponse } from "@/lib/aiService";
 import { mapBackendErrorToI18nKey } from "@/utils/backendError";
@@ -95,11 +96,13 @@ function ShowMoreButton({
 export default function InterviewSelectPage() {
   const { t, lang } = useLanguage();
   const router = useRouter();
+  const [useSaved, setUseSaved] = useState(false);
+  const [uploadedPair, setUploadedPair] = useState<{ cv: UserCvDto; job: JobProfile } | null>(null);
   const [jobs, setJobs] = useState<JobProfile[]>([]);
   const [cvs, setCvs] = useState<UserCvDto[]>([]);
-  const [selectedJobId, setSelectedJobId] = useState("");
-  const [selectedCvId, setSelectedCvId] = useState("");
-  const [loadingContext, setLoadingContext] = useState(true);
+  const [savedJobId, setSelectedJobId] = useState("");
+  const [savedCvId, setSelectedCvId] = useState("");
+  const [loadingSavedContext, setLoadingContext] = useState(true);
   const [contextError, setContextError] = useState<{ key: string } | { cause: unknown } | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [startPhase, setStartPhase] = useState<number | null>(null);
@@ -115,6 +118,7 @@ export default function InterviewSelectPage() {
   );
 
   useEffect(() => {
+    if (!useSaved) return;
     let active = true;
     Promise.all([jobProfileApi.list({ limit: 50 }), userCvApi.listAll()])
       .then(([jobsResponse, cvsResponse]) => {
@@ -139,16 +143,19 @@ export default function InterviewSelectPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [useSaved]);
 
-  const selectedJob = useMemo(
-    () => jobs.find((job) => job.id === selectedJobId),
-    [jobs, selectedJobId],
-  );
-  const selectedCv = useMemo(
-    () => cvs.find((cv) => cv.id === selectedCvId),
-    [cvs, selectedCvId],
-  );
+  const selectedJob = useSaved ? jobs.find((job) => job.id === savedJobId) : uploadedPair?.job;
+  const selectedCv = useSaved ? cvs.find((cv) => cv.id === savedCvId) : uploadedPair?.cv;
+  const selectedJobId = selectedJob?.id ?? "";
+  const selectedCvId = selectedCv?.id ?? "";
+  const loadingContext = useSaved && loadingSavedContext;
+
+  const useUploadedDocuments = async (candidateId: string, jobId: string) => {
+    const [cv, job] = await Promise.all([userCvApi.get(candidateId), jobProfileApi.get(jobId)]);
+    setContextError(null);
+    setUploadedPair({ cv: cv.data, job: job.data });
+  };
 
   // CV–job match score for the current pair. The room opens only once it is
   // ready: the interview plan is built from this match, and the candidate
@@ -434,6 +441,20 @@ export default function InterviewSelectPage() {
               </div>
             </div>
 
+            <div hidden={useSaved}>
+              <InterviewDocumentUpload
+                onUseSaved={() => { setContextError(null); setLoadingContext(true); setUseSaved(true); }}
+                onSelectionChange={() => setUploadedPair(null)}
+                onReady={useUploadedDocuments}
+              />
+            </div>
+            {useSaved && (
+              <button type="button" onClick={() => { setContextError(null); setUseSaved(false); }}
+                className="text-sm font-semibold text-[#204195] hover:underline">
+                {lang === "vi" ? "Tải CV và JD" : "Upload CV and JD"}
+              </button>
+            )}
+            {useSaved && (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {/* Card 1: Chọn hồ sơ CV */}
               <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#DCE4F3] bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-6">
@@ -609,6 +630,8 @@ export default function InterviewSelectPage() {
                 </div>
               </div>
             </div>
+
+            )}
 
             {/* Trạng thái sẵn sàng */}
             <div

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { DEMO_DURATION_MINUTES, totalQuestionCount } from "@features/interview/utils/questionBudget";
 import { questionCountOf, useInterviewTypes } from "@features/interview/services/interviewTypes.service";
 import { InterviewTypePicker } from "@features/interview/components/InterviewTypePicker";
@@ -806,15 +806,23 @@ function ScorePageContent() {
   // Practice mode: a CV far from the job confirms once before the mode chooser.
   const [entryWarningOpen, setEntryWarningOpen] = useState(false);
   const [entryConfirmed, setEntryConfirmed] = useState(false);
-  const openModeChooser = () => {
+  const needsEntryConfirmation = Boolean(entry?.needsConfirmation);
+  const openModeChooser = useCallback(() => {
     if (!canEnterRoom) return;
     setInterviewStartError(null);
-    if (entry?.needsConfirmation && !entryConfirmed) {
+    if (needsEntryConfirmation && !entryConfirmed) {
       setEntryWarningOpen(true);
       return;
     }
     setShowModeChooser(true);
-  };
+  }, [canEnterRoom, needsEntryConfirmation, entryConfirmed]);
+  const interviewIntentHandled = useRef(false);
+  const startInterviewRequested = params.get("startInterview") === "1";
+  useEffect(() => {
+    if (!startInterviewRequested || !canEnterRoom || interviewIntentHandled.current) return;
+    interviewIntentHandled.current = true;
+    openModeChooser();
+  }, [startInterviewRequested, canEnterRoom, openModeChooser]);
 
   const handleStartInterview = async (
     mode: "chat" | "voice" | "video",

@@ -140,10 +140,13 @@ type JobInterviewCvModalProps = {
   jobProfileId?: string;
   reaskConceptId?: string;
   reaskQuestionVersionId?: string;
+  openInterviewAfterMatch?: boolean;
   onClose: () => void;
 };
 
-export function JobInterviewCvModal({ open, jobTitle, jobProfileId, reaskConceptId, reaskQuestionVersionId, onClose }: JobInterviewCvModalProps) {
+export function JobInterviewCvModal({
+  open, jobTitle, jobProfileId, reaskConceptId, reaskQuestionVersionId, openInterviewAfterMatch, onClose,
+}: JobInterviewCvModalProps) {
   const { t, lang } = useLanguage();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -250,6 +253,7 @@ export function JobInterviewCvModal({ open, jobTitle, jobProfileId, reaskConcept
       jobTitle,
       attemptId: attempt.id,
     });
+    if (openInterviewAfterMatch) params.set("startInterview", "1");
     showNavigationLoading();
     onClose();
     router.push(`/interview/cv-score?${params.toString()}`);
@@ -425,6 +429,7 @@ export function JobInterviewCvModal({ open, jobTitle, jobProfileId, reaskConcept
     });
     if (reaskConceptId) params.set("reask", reaskConceptId);
     if (reaskQuestionVersionId) params.set("reaskQuestionVersionId", reaskQuestionVersionId);
+    if (openInterviewAfterMatch) params.set("startInterview", "1");
     router.push(
       `/interview/cv-score?${params.toString()}`
     );
