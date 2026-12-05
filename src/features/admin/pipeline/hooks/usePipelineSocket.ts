@@ -34,13 +34,10 @@ const statusListeners = new Set<() => void>();
 function readToken(): string {
   if (typeof window === "undefined") return "";
   try {
-    const stored = localStorage.getItem("accessToken");
-    if (stored) return stored;
+    return localStorage.getItem("accessToken") ?? "";
   } catch {
-    // Storage blocked: fall back to the cookie.
+    return "";
   }
-  const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : "";
 }
 
 function setConnected(value: boolean) {

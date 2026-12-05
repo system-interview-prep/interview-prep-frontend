@@ -1,4 +1,7 @@
 import apiClient from "@/lib/apiClient";
+import type { EvaluationStatus } from "../reportPolling";
+
+export type { EvaluationStatus } from "../reportPolling";
 
 export interface StarAnalysis {
   situation?: string;
@@ -74,8 +77,12 @@ export interface EvaluationReport {
   nextRoundTopics?: string[];
   red_flags?: string[];
   redFlags?: string[];
+  /** Question Bank questions graded, and how many of them a person reviewed. */
+  questionTrustSummary?: { total: number; reviewed: number };
   evaluated_at?: string;
   evaluatedAt?: string;
+  /** Camera feedback, beside (never inside) the answer scores; see vision/assessment.ts. */
+  vision_assessment?: unknown;
 }
 
 export interface SessionReflection {
@@ -113,10 +120,28 @@ export const interviewReportApi = {
     return res.data;
   },
 
-  evaluateSession: async (sessionId: string): Promise<EvaluationReport> => {
-    const res = await apiClient.post<EvaluationReport>(
-      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluate`
+  /** Where background grading stands (reportPolling.ts); never the report itself. */
+  getEvaluationStatus: async (sessionId: string): Promise<EvaluationStatus> => {
+    const res = await apiClient.get<EvaluationStatus>(
+      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluation/status`
     );
     return res.data;
   },
+
+  /**
+   * Ask for the report. 200 carries a report that already exists; 202 means
+   * grading was queued on the worker and carries its status. `inline` grades
+   * inside the request (the page's "grade now" after a long wait).
+   */
+  evaluateSession: async (sessionId: string, options: { inline?: boolean } = {}): Promise<EvaluateResult> => {
+    const res = await apiClient.post<EvaluationReport | EvaluationStatus>(
+      `/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/evaluate${options.inline ? "?inline=1" : ""}`
+    );
+    if (res.status === 202) return { kind: "status", status: res.data as EvaluationStatus };
+    return { kind: "report", report: res.data as EvaluationReport };
+  },
 };
+
+export type EvaluateResult =
+  | { kind: "report"; report: EvaluationReport }
+  | { kind: "status"; status: EvaluationStatus };

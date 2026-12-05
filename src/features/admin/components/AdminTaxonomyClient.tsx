@@ -16,6 +16,9 @@ import AdminEmptyState from "./primitives/AdminEmptyState";
 import AdminPageHeader from "./primitives/AdminPageHeader";
 import AdminModal, { AdminModalButton } from "./primitives/AdminModal";
 import AdminRowAction, { AdminRowActions } from "./primitives/AdminRowAction";
+import { useAuthProfile } from "@features/auth/hooks/useAuthProfile";
+import { canEditBankContent } from "@features/admin/services/questionBank.service";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 
 /** One color per concept kind, so kinds can be told apart at a glance. */
 const KIND_TONE: Record<string, string> = {
@@ -90,6 +93,10 @@ const toolButton =
 
 export default function AdminTaxonomyClient() {
   const { t } = useLanguage();
+  const basePath = useAdminBasePath();
+  const { profile } = useAuthProfile();
+  // The interview expert owns the taxonomy; an admin account only reads it (Core refuses its writes).
+  const canEdit = canEditBankContent(profile?.roles);
   const [taxonomy, setTaxonomy] = useState<ActiveTaxonomy | null>(null);
   const [versions, setVersions] = useState<TaxonomyVersion[]>([]);
   /** Version the version tools (activate, export, import, delete) act on. */
@@ -122,6 +129,7 @@ export default function AdminTaxonomyClient() {
   /** Reloads; keeps the working version when it still exists, else the active one. */
   const load = async (prefer?: string) => {
     setState("loading");
+    taxonomyApi.invalidateActive();
     try {
       const [activeRes, versionsRes] = await Promise.all([taxonomyApi.active(), taxonomyApi.versions()]);
       const active = activeRes.data;
@@ -397,7 +405,7 @@ export default function AdminTaxonomyClient() {
       <AdminPageHeader
         title={t("fixAdmin.shell.taxonomy")}
         description={t("fixAdmin.taxonomy.pageDesc")}
-        breadcrumbs={[{ label: "Quản trị", href: "/admin/dashboard" }, { label: t("fixAdmin.shell.taxonomy") }]}
+        breadcrumbs={[{ label: basePath === "/expert" ? t("expert.crumb") : "Quản trị", href: `${basePath}/dashboard` }, { label: t("fixAdmin.shell.taxonomy") }]}
         primaryAction={
           <div className="flex flex-wrap gap-2">
             <button
@@ -410,15 +418,17 @@ export default function AdminTaxonomyClient() {
             >
               <RefreshCw className={`size-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={openAdd}
-              disabled={state === "error" || loading}
-              className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#204195] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#183275] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t("fixAdmin.taxonomy.addConcept")}
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                disabled={state === "error" || loading}
+                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#204195] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#183275] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {t("fixAdmin.taxonomy.addConcept")}
+              </button>
+            ) : null}
           </div>
         }
       />
@@ -475,7 +485,7 @@ export default function AdminTaxonomyClient() {
                   </select>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              {canEdit ? <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={openNewVersion} disabled={loading} className={toolButton}>
                   <Plus className="size-4" aria-hidden="true" />
                   {t("fixAdmin.taxonomy.createVersion")}
@@ -500,10 +510,10 @@ export default function AdminTaxonomyClient() {
                   <Trash2 className="size-4" aria-hidden="true" />
                   {t("fixAdmin.taxonomy.deleteVersion")}
                 </button>
-              </div>
+              </div> : null}
             </div>
 
-            <div className="mt-4 flex flex-col gap-3 border-t border-[#EAEFF8] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            {canEdit ? <div className="mt-4 flex flex-col gap-3 border-t border-[#EAEFF8] pt-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-[#607096]">
                 {workingVersion
                   ? fmt(t("fixAdmin.taxonomy.fileToolsFor"), { version: workingVersion })
@@ -536,7 +546,7 @@ export default function AdminTaxonomyClient() {
                   {t("fixAdmin.taxonomy.downloadTemplate")}
                 </button>
               </div>
-            </div>
+            </div> : null}
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-[#DCE4F3] bg-white shadow-xs">
@@ -643,7 +653,7 @@ export default function AdminTaxonomyClient() {
                               </span>
                             </td>
                             <td className="px-5 py-3 align-top">
-                              <AdminRowActions>
+                              {canEdit ? <AdminRowActions>
                                 <AdminRowAction
                                   icon={Pencil}
                                   label={t("fixAdmin.taxonomy.edit")}
@@ -665,7 +675,7 @@ export default function AdminTaxonomyClient() {
                                     })
                                   }
                                 />
-                              </AdminRowActions>
+                              </AdminRowActions> : <span className="text-xs text-[#8A97B5]">{t("fixAdmin.taxonomy.readOnlyCell")}</span>}
                             </td>
                           </tr>
                         ))}

@@ -1,148 +1,124 @@
 "use client";
 
+import Link from "next/link";
+import { Activity, MessageSquare, Mic, Video } from "lucide-react";
 import type { AdminOverviewData } from "@/lib/apiClient";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import AdminEmptyState from "./primitives/AdminEmptyState";
 
-const EN_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+type TrendPoint = { month: string; key?: string; count: number };
 
-/** API months may arrive as English abbreviations ("May"); show them as "Th5". */
-/** "10/2026" (year-month buckets since 29/10) → "Th10/26"; older "Oct" labels → "Th10". */
-export function monthLabel(month: string) {
-  const numeric = /^(\d{1,2})\/(\d{4})$/.exec(month.trim());
+export function monthLabel(value: string, granularity: AdminOverviewData["granularity"] = "day") {
+  const numeric = /^(\d{1,2})\/(\d{4})$/.exec(value.trim());
   if (numeric) return `Th${Number(numeric[1])}/${numeric[2].slice(2)}`;
-  const idx = EN_MONTHS.indexOf(month.trim().slice(0, 3).toLowerCase());
-  return idx >= 0 ? `Th${idx + 1}` : month;
+  const englishMonth = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(value.trim().slice(0, 3).toLowerCase());
+  if (englishMonth >= 0) return `Th${englishMonth + 1}`;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const options: Intl.DateTimeFormatOptions = granularity === "hour"
+    ? { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }
+    : granularity === "week"
+      ? { day: "2-digit", month: "short", timeZone: "Asia/Ho_Chi_Minh" }
+      : { day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" };
+  return new Intl.DateTimeFormat("vi-VN", options).format(date);
 }
 
-const percentOf = (part: number | undefined, total: number | undefined) =>
-  total && total > 0 ? Math.min(100, Math.round(((part || 0) / total) * 100)) : 0;
-
-/**
- * Interview trends from /admin/overview: sessions per month, completed vs
- * in-progress share, and the breakdown by interview mode. Formerly the
- * separate "Phân tích" page; now part of the overview.
- */
-export default function InterviewTrends({ data }: { data: AdminOverviewData | null }) {
-  const { t } = useLanguage();
-
-  const monthlyTrend = data?.monthlyTrend || [];
-  const maxCount = monthlyTrend.length > 0 ? Math.max(...monthlyTrend.map((m) => m.count), 1) : 1;
-  const total = data?.totalSessions;
-  const graded = data?.gradedSessions ?? 0;
-  const ungraded = Math.max(0, (data?.completedSessions ?? 0) - graded);
-  const breakdown = [
-    { label: t("adminOps.overview.graded"), n: graded, bar: "bg-emerald-600", text: "text-emerald-700" },
-    { label: t("adminOps.overview.ungraded"), n: ungraded, bar: "bg-amber-500", text: "text-amber-700" },
-    { label: t("admin.insights.active"), n: data?.activeSessions ?? 0, bar: "bg-blue-600", text: "text-blue-700" },
-  ];
-  const modes = [
-    { key: "chat", label: t("aiPipeline.mode.chat"), n: data?.modes?.chat ?? 0 },
-    { key: "voice", label: t("aiPipeline.mode.voice"), n: data?.modes?.voice ?? 0 },
-    { key: "video", label: t("aiPipeline.mode.video"), n: data?.modes?.video ?? 0 },
-  ];
-  const modeTotal = modes.reduce((sum, m) => sum + m.n, 0);
+function TrendChart({ data, granularity }: { data: TrendPoint[]; granularity: AdminOverviewData["granularity"] }) {
+  const width = 720;
+  const height = 250;
+  const pad = { top: 18, right: 14, bottom: 34, left: 36 };
+  const plotWidth = width - pad.left - pad.right;
+  const plotHeight = height - pad.top - pad.bottom;
+  const max = Math.max(1, ...data.map((point) => point.count));
+  const times = data.map((point) => Date.parse(point.month));
+  const minTime = Math.min(...times);
+  const maxTime = Math.max(...times);
+  const points = data.map((point, index) => ({
+    ...point,
+    x: pad.left + (data.length <= 1 ? plotWidth / 2 : Number.isFinite(times[index]) && maxTime > minTime
+      ? ((times[index] - minTime) / (maxTime - minTime)) * plotWidth
+      : index * plotWidth / (data.length - 1)),
+    y: pad.top + plotHeight - (point.count / max) * plotHeight,
+  }));
+  const line = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`).join(" ");
+  const area = points.length ? `${line} L${points.at(-1)!.x},${pad.top + plotHeight} L${points[0].x},${pad.top + plotHeight} Z` : "";
+  const labelStep = Math.max(1, Math.ceil(points.length / 7));
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="min-w-0 rounded-2xl border border-[#DCE4F3] bg-white p-5 shadow-xs sm:p-6 lg:col-span-8">
-          <div className="mb-6">
-            <h3 className="text-base font-bold text-[#14244B]">{t("admin.insights.trendTitle")}</h3>
-            <p className="mt-0.5 text-xs text-[#607096]">{t("admin.insights.trendDesc")}</p>
-          </div>
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-56 w-full overflow-visible" role="img" aria-label="Xu hướng số phiên phỏng vấn theo thời gian">
+      <defs>
+        <linearGradient id="admin-trend-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.015" />
+        </linearGradient>
+      </defs>
+      {[0, 1, 2, 3, 4].map((tick) => {
+        const y = pad.top + plotHeight * tick / 4;
+        const value = Math.round(max * (4 - tick) / 4);
+        return <g key={tick}><line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="#E8EEF7" strokeDasharray="3 5" /><text x={pad.left - 8} y={y + 4} textAnchor="end" fill="#94A3B8" fontSize="11">{value}</text></g>;
+      })}
+      {points.length > 1 && <path d={area} fill="url(#admin-trend-fill)" />}
+      {points.length > 1 && <path d={line} fill="none" stroke="#2563EB" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      {points.map((point, index) => <g key={point.key ?? point.month}>
+        <circle cx={point.x} cy={point.y} r="10" fill="#2563EB" opacity="0" className="transition-opacity hover:opacity-10" />
+        <circle cx={point.x} cy={point.y} r={index === points.length - 1 ? 4 : 3} fill="white" stroke="#2563EB" strokeWidth="2" vectorEffect="non-scaling-stroke"><title>{monthLabel(point.month, granularity)}: {point.count}</title></circle>
+        {(index % labelStep === 0 || index === points.length - 1) && <text x={point.x} y={height - 8} textAnchor="middle" fill="#64748B" fontSize="11">{monthLabel(point.month, granularity)}</text>}
+      </g>)}
+    </svg>
+  );
+}
 
-          {monthlyTrend.length > 0 ? (
-            <div className="relative flex h-56 items-end justify-between gap-2 pt-6 sm:gap-4">
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-between py-2 opacity-30">
-                <div className="border-t border-[#EAEFF8]" />
-                <div className="border-t border-[#EAEFF8]" />
-                <div className="border-t border-[#EAEFF8]" />
-                <div className="border-t border-[#EAEFF8]" />
-              </div>
-              {monthlyTrend.map((m, idx) => {
-                // Empty months stay at zero (drawn as a hairline) so they never look non-zero.
-                const heightPercent = m.count > 0 ? Math.max(4, Math.round((m.count / maxCount) * 100)) : 0;
-                const isLatest = idx === monthlyTrend.length - 1;
-                return (
-                  <div key={m.month} className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                    <div className="pointer-events-none absolute -top-7 whitespace-nowrap rounded-md bg-[#14244B] px-2 py-1 text-[11px] font-bold text-white opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
-                      {m.count} {t("admin.common.sessionUnit")}
-                    </div>
-                    <div
-                      style={{ height: heightPercent > 0 ? `${heightPercent}%` : "2px" }}
-                      className={`w-full max-w-[48px] transition-all duration-300 ${
-                        heightPercent === 0
-                          ? "rounded-full bg-[#DCE4F3]"
-                          : isLatest
-                            ? "rounded-t-lg bg-[#204195] shadow-xs"
-                            : "rounded-t-lg bg-[#C9D7F1] hover:bg-[#AFC2E8]"
-                      }`}
-                    />
-                    <span className="max-w-full truncate text-[11px] font-bold text-[#607096] sm:text-xs" title={m.month}>
-                      {monthLabel(m.month)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <AdminEmptyState title={t("admin.insights.emptyTrendTitle")} description={t("admin.insights.emptyTrendDesc")} />
-          )}
-        </div>
+export default function InterviewTrends({ data, drilldownParams = "", isLoading = false }: { data: AdminOverviewData | null; drilldownParams?: string; isLoading?: boolean }) {
+  const { t } = useLanguage();
+  const trend = data?.monthlyTrend ?? [];
+  const modes = [
+    { key: "chat", label: "Chat", count: data?.modes.chat ?? 0, color: "#2563EB", Icon: MessageSquare },
+    { key: "voice", label: "Voice", count: data?.modes.voice ?? 0, color: "#06B6D4", Icon: Mic },
+    { key: "video", label: "Video", count: data?.modes.video ?? 0, color: "#8B5CF6", Icon: Video },
+  ];
+  const modeTotal = modes.reduce((sum, mode) => sum + mode.count, 0);
+  const modeHref = (mode: string) => {
+    const params = new URLSearchParams(drilldownParams);
+    params.set("mode", mode);
+    return `/admin/interviews?${params.toString()}`;
+  };
+  let cursor = 0;
+  const donut = modes.map((mode) => {
+    const start = cursor;
+    cursor += modeTotal ? mode.count / modeTotal * 100 : 0;
+    return `${mode.color} ${start}% ${cursor}%`;
+  }).join(", ");
 
-        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#DCE4F3] bg-white p-5 shadow-xs sm:p-6 lg:col-span-4">
-          <div>
-            <h3 className="mb-1 text-base font-bold text-[#14244B]">{t("admin.insights.breakdownTitle")}</h3>
-            <p className="mb-6 text-xs text-[#607096]">{t("admin.insights.breakdownSubtitle")}</p>
-            <div className="space-y-4">
-              {breakdown.map((row) => (
-                <div key={row.label}>
-                  <div className="mb-1 flex justify-between text-xs font-semibold">
-                    <span className="text-[#14244B]">{row.label}</span>
-                    <span className={row.text}>
-                      {row.n} · {percentOf(row.n, total)}%
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2F5FC]">
-                    <div style={{ width: `${percentOf(row.n, total)}%` }} className={`h-full rounded-full transition-all duration-500 ${row.bar}`} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="mt-6 rounded-xl border border-[#DCE4F3] bg-[#F8FAFC] p-4 text-xs text-[#607096]">
-            <p className="mb-1 font-semibold text-[#14244B]">{t("admin.insights.ruleTitle")}</p>
-            <p>{t("admin.insights.ruleDesc")}</p>
-          </div>
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <section className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] sm:p-5 lg:col-span-7" aria-labelledby="dashboard-trend-title">
+        <div className="mb-2 flex items-start justify-between gap-4">
+          <div><h3 id="dashboard-trend-title" className="text-sm font-bold text-[#0F172A]">{t("dashboard.chart.trend")}</h3><p className="mt-1 text-xs text-[#64748B]">{t("dashboard.chart.trendSub")}</p></div>
+          <Activity className="size-4 shrink-0 text-[#2563EB]" />
         </div>
-      </div>
+        {isLoading ? <div className="mt-4 h-56 animate-pulse rounded-xl bg-[#F1F5F9] motion-reduce:animate-none" aria-label={t("admin.common.loading")} /> : trend.length ? <TrendChart data={trend} granularity={data?.granularity} /> : <AdminEmptyState title={t("dashboard.chart.emptyTrend")} description={t("dashboard.chart.emptyTrendSub")} />}
+      </section>
 
-      <div className="rounded-2xl border border-[#DCE4F3] bg-white p-5 shadow-xs sm:p-6">
-        <div className="mb-4">
-          <h3 className="text-base font-bold text-[#14244B]">{t("admin.insights.modesTitle")}</h3>
-          <p className="mt-0.5 text-xs text-[#607096]">{t("admin.insights.modesDesc")}</p>
+      <section className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] sm:p-5 lg:col-span-5" aria-labelledby="dashboard-mode-title">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div><h3 id="dashboard-mode-title" className="text-sm font-bold text-[#0F172A]">{t("dashboard.chart.modes")}</h3><p className="mt-1 text-xs text-[#64748B]">{t("dashboard.chart.modesSub")}</p></div>
+          <Activity className="size-4 shrink-0 text-[#2563EB]" />
         </div>
-        {modeTotal > 0 ? (
-          <ul className="space-y-3">
-            {modes.map((mode) => (
-              <li key={mode.key}>
-                <div className="mb-1 flex justify-between text-xs font-semibold">
-                  <span className="text-[#14244B]">{mode.label}</span>
-                  <span className="tabular-nums text-[#607096]">
-                    {mode.n} · {percentOf(mode.n, modeTotal)}%
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2F5FC]">
-                  <div style={{ width: `${percentOf(mode.n, modeTotal)}%` }} className="h-full rounded-full bg-[#204195]" />
-                </div>
-              </li>
-            ))}
+        {isLoading ? <div className="flex h-48 animate-pulse items-center justify-center gap-6 motion-reduce:animate-none"><div className="size-36 rounded-full bg-[#F1F5F9]" /><div className="space-y-3"><div className="h-4 w-32 rounded bg-[#F1F5F9]" /><div className="h-4 w-32 rounded bg-[#F1F5F9]" /><div className="h-4 w-32 rounded bg-[#F1F5F9]" /></div></div> : modeTotal ? <div className="flex flex-wrap items-center justify-center gap-6 py-2 sm:gap-8">
+          <div className="grid size-40 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${donut})` }} role="img" aria-label={`${modeTotal} phiên theo hình thức`}>
+            <div className="grid size-24 place-content-center rounded-full bg-white text-center shadow-inner"><strong className="text-2xl font-bold tracking-tight text-[#0F172A]">{modeTotal.toLocaleString()}</strong><span className="text-[11px] text-[#64748B]">{t("dashboard.chart.sessions")}</span></div>
+          </div>
+          <ul className="min-w-40 flex-1 space-y-2.5">
+            {modes.map(({ key, label, count, color, Icon }) => <li key={key}>
+              <Link href={modeHref(key)} className="group flex items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-[#F8FAFC]">
+                <Icon className="size-4 shrink-0" style={{ color }} />
+                <span className="flex-1 text-xs font-semibold text-[#334155]">{label}</span>
+                <span className="text-right"><span className="block text-xs font-bold tabular-nums text-[#0F172A]">{modeTotal ? Math.round(count / modeTotal * 100) : 0}%</span><span className="text-[10px] tabular-nums text-[#64748B]">{count.toLocaleString()}</span></span>
+              </Link>
+            </li>)}
           </ul>
-        ) : (
-          <AdminEmptyState title={t("admin.insights.emptyModesTitle")} description={t("admin.insights.emptyModesDesc")} />
-        )}
-      </div>
+        </div> : <AdminEmptyState title={t("dashboard.chart.emptyModes")} description={t("dashboard.chart.emptyModesSub")} />}
+      </section>
     </div>
   );
 }

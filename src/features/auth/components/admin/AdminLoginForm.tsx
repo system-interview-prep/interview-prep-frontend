@@ -24,6 +24,11 @@ import {
 } from "@features/auth/services/auth.service";
 import { authApi } from "@lib/apiClient";
 
+/** Development convenience only: the email of a seeded demo admin, never a password. */
+const DEMO_ADMIN_EMAIL = process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL ?? "";
+/** Optional expert demo email; no demo password is stored in the frontend. */
+const DEMO_EXPERT_EMAIL = process.env.NEXT_PUBLIC_DEMO_EXPERT_EMAIL ?? "";
+
 /**
  * One sign-in form, two doors: /admin/login for administrators and
  * /expert/login for interview experts (QUESTION_AUTHOR). Both lead into the
@@ -41,7 +46,7 @@ const VARIANTS = {
     notAllowed: "admin.login.error.notAdmin",
   },
   expert: {
-    home: "/admin/question-bank",
+    home: "/expert/dashboard",
     badge: "expert.login.consoleBadge",
     title: "expert.login.title",
     subtitle: "expert.login.subtitle",
@@ -54,6 +59,7 @@ const VARIANTS = {
 
 export default function AdminLoginForm({ variant = "admin" }: { variant?: keyof typeof VARIANTS }) {
   const view = VARIANTS[variant];
+  const demoEmail = variant === "expert" ? DEMO_EXPERT_EMAIL : DEMO_ADMIN_EMAIL;
   const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -78,9 +84,7 @@ export default function AdminLoginForm({ variant = "admin" }: { variant?: keyof 
   // Already signed in to the console: skip the form
   useEffect(() => {
     const role = getCookie("role")?.toLowerCase();
-    const token =
-      getCookie("access_token") ||
-      (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
+    const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
 
     if (token && role === "admin") {
       router.replace(nextUrl);
@@ -271,14 +275,12 @@ export default function AdminLoginForm({ variant = "admin" }: { variant?: keyof 
             </button>
           </form>
 
-          {/* Demo Account Quick Fill - Only in non-production */}
-          {process.env.NODE_ENV !== "production" && (
+          {/* Demo account hint: development only, email only (never a password in the bundle). */}
+          {process.env.NODE_ENV !== "production" && demoEmail && (
             <button
               type="button"
               onClick={() => {
-                // Kept inside this dev-only branch so the build drops them in production.
-                setEmail(variant === "expert" ? "expert@intervia.io" : "admin@intervia.io");
-                setPassword(variant === "expert" ? "Expert@123456" : "Admin@123456");
+                setEmail(demoEmail);
                 setDemoFilled(true);
               }}
               className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#DCE4F3] bg-[#F7F9FD] p-3.5 text-left transition-colors hover:border-[#204195]/35 hover:bg-[#EEF3FC] cursor-pointer"
@@ -288,10 +290,10 @@ export default function AdminLoginForm({ variant = "admin" }: { variant?: keyof 
                   {t("admin.login.demoTitle") || "Tài khoản demo"}
                 </p>
                 <p className="mt-0.5 font-mono text-[13px] font-semibold text-[#204195]">
-                  {variant === "expert" ? "expert@intervia.io" : "admin@intervia.io"}
+                  {demoEmail}
                 </p>
                 <p className={`mt-1.5 text-[11px] font-medium ${demoFilled ? "text-[#287A4B]" : "text-[#607096]"}`}>
-                  {demoFilled ? (t("admin.login.demoFilled") || "✓ Đã điền tài khoản demo") : (t("admin.login.demoPrompt") || "Nhấn để tự động điền thông tin đăng nhập")}
+                  {demoFilled ? (t("admin.login.demoFilled") || "✓ Đã điền email demo") : (t("admin.login.demoPrompt") || "Nhấn để điền email demo; mật khẩu nhập tay")}
                 </p>
               </div>
             </button>

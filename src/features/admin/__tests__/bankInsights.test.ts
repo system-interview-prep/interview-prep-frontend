@@ -3,13 +3,15 @@ import { evidenceFacts } from "@features/admin/components/BankSuggestionCard";
 import { percent, suggestionAbilities } from "@features/admin/services/bankInsights.service";
 
 describe("bank suggestions", () => {
-  it("lets authors take revisions and bank admins take retirements and variants", () => {
-    expect(suggestionAbilities("RUBRIC_GAP", ["QUESTION_AUTHOR"])).toEqual({ accept: true, dismiss: false });
-    expect(suggestionAbilities("RETIRE", ["QUESTION_AUTHOR"])).toEqual({ accept: false, dismiss: false });
-    // Retired roles (folded into ADMIN on 28/10) decide nothing.
+  it("lets the interview expert decide every finding and the admin none", () => {
+    for (const kind of ["RUBRIC_GAP", "REVISE", "RETIRE", "VARIANT", "DUPLICATE"] as const) {
+      expect(suggestionAbilities(kind, ["QUESTION_AUTHOR"])).toEqual({ accept: true, dismiss: true });
+      expect(suggestionAbilities(kind, ["ADMIN"])).toEqual({ accept: false, dismiss: false });
+      expect(suggestionAbilities(kind, ["ADMIN", "QUESTION_AUTHOR"])).toEqual({ accept: false, dismiss: false });
+    }
+    // Retired roles decide nothing.
     expect(suggestionAbilities("VARIANT", ["QUESTION_BANK_ADMIN"])).toEqual({ accept: false, dismiss: false });
     expect(suggestionAbilities("REVISE", ["QUESTION_REVIEWER"])).toEqual({ accept: false, dismiss: false });
-    expect(suggestionAbilities("DUPLICATE", ["ADMIN"])).toEqual({ accept: true, dismiss: true });
   });
 
   it("states the evidence in short facts", () => {

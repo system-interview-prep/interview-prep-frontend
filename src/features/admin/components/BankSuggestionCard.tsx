@@ -6,6 +6,7 @@ import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { ConfirmDialog } from "@components/shared/ConfirmDialog";
 import { bankInsightsApi, percent, suggestionAbilities, type BankSuggestion } from "@features/admin/services/bankInsights.service";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 
 const SEVERITY_TONE: Record<BankSuggestion["severity"], string> = {
   HIGH: "bg-[#FDF3F3] text-[#C43B3B]",
@@ -56,6 +57,7 @@ export default function BankSuggestionCard({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string; href?: string } | null>(null);
+  const basePath = useAdminBasePath();
   const can = suggestionAbilities(suggestion.kind, roles);
   const p = suggestion.proposal;
   const open = suggestion.status === "OPEN";
@@ -65,7 +67,7 @@ export default function BankSuggestionCard({
     setBusy(true);
     try {
       const { data } = await bankInsightsApi.decide(suggestion.id, pending, note);
-      const href = data.result.revisionVersionId && suggestion.questionId ? `/admin/question-bank/${suggestion.questionId}` : undefined;
+      const href = data.result.revisionVersionId && suggestion.questionId ? `${basePath}/question-bank/${suggestion.questionId}` : undefined;
       setMessage({
         ok: true,
         text:
@@ -100,7 +102,7 @@ export default function BankSuggestionCard({
       </div>
       {showQuestion && suggestion.questionId ? (
         <p className="min-w-0 text-xs text-[#607096]">
-          <Link href={`/admin/question-bank/${suggestion.questionId}`} className="font-semibold text-[#204195] hover:underline [overflow-wrap:anywhere]">
+          <Link href={`${basePath}/question-bank/${suggestion.questionId}`} className="font-semibold text-[#204195] hover:underline [overflow-wrap:anywhere]">
             {suggestion.stableKey}
           </Link>
           {suggestion.questionText ? <span className="line-clamp-2 [overflow-wrap:anywhere]"> {suggestion.questionText}</span> : null}

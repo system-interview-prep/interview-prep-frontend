@@ -72,6 +72,20 @@ export default function AdminInterviewsClient({
   const [selectedMode, setSelectedMode] = useState<string>("all");
   const [reportFilter, setReportFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [rangeStart, setRangeStart] = useState("");
+  const [rangeEnd, setRangeEnd] = useState("");
+  const [jobProfileId, setJobProfileId] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode");
+    if (mode && ["all", "chat", "voice", "video"].includes(mode)) setSelectedMode(mode);
+    const report = params.get("report");
+    if (report && ["all", "graded", "missing", "open"].includes(report)) setReportFilter(report);
+    setRangeStart(params.get("start_date") ?? "");
+    setRangeEnd(params.get("end_date") ?? "");
+    setJobProfileId(params.get("job_profile_id") ?? "");
+  }, []);
 
   const fetchSessions = useCallback(async (mode: string, search: string, pageNumber = 1, report = "all") => {
     try {
@@ -81,6 +95,9 @@ export default function AdminInterviewsClient({
         mode,
         search: search.trim() || undefined,
         report: report === "all" ? undefined : report,
+        start_date: rangeStart || undefined,
+        end_date: rangeEnd || undefined,
+        job_profile_id: jobProfileId || undefined,
         limit: PAGE_SIZE,
         offset: (pageNumber - 1) * PAGE_SIZE,
       });
@@ -98,7 +115,7 @@ export default function AdminInterviewsClient({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [rangeStart, rangeEnd, jobProfileId]);
 
   useEffect(() => {
     fetchSessions(selectedMode, searchQuery, 1, reportFilter);

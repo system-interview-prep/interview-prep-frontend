@@ -44,7 +44,7 @@ import { BrandLogo } from "@components/shared/BrandLogo";
 import { usePageTitle } from "@components/shared/usePageTitle";
 import { useAuthProfile } from "@features/auth/hooks/useAuthProfile";
 import { performClientLogout } from "@features/auth/services/auth.service";
-import { adminHomePath, canOpenAdminPath, isFullAdmin, primaryAdminRole } from "@features/admin/access";
+import { adminHomePath, canOpenAdminPath, expertPathFromAdminPath, hasQuestionBankRole, isFullAdmin, primaryAdminRole } from "@features/admin/access";
 import { formatUserRole } from "@/i18n/roles";
 
 const subscribeNothing = () => () => {};
@@ -92,6 +92,7 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
   // Mobile navigation drawer (the desktop sidebar is hidden below md).
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [soonOpen, setSoonOpen] = useState(false);
+  const [expandedNavGroups, setExpandedNavGroups] = useState<Record<string, boolean>>({});
   const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const drawerRef = useDialogA11y<HTMLDivElement>(mobileNavOpen, closeMobileNav);
   const isCollapsed = useSyncExternalStore(subscribeSidebar, getSidebarSnapshot, getSidebarServerSnapshot);
@@ -115,14 +116,19 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
   // home page and role badge follow their roles. Null until hydrated.
   const roles = clientProfile?.roles ?? null;
   const fullAdmin = !roles || roles.length === 0 || isFullAdmin(roles);
+  const expertActor = Boolean(roles && hasQuestionBankRole(roles) && !isFullAdmin(roles));
   const homePath = adminHomePath(roles);
   const mainRole = primaryAdminRole(roles);
   const roleLabel = mainRole && mainRole !== "ADMIN" ? formatUserRole(mainRole, t) : t("admin.role.seniorAdmin");
   const pageAllowed = canOpenAdminPath(pathname, roles);
   useEffect(() => {
+    if (expertActor) {
+      router.replace(expertPathFromAdminPath(pathname));
+      return;
+    }
     // The dashboard is where login and "/admin" land; send other roles to their own home.
     if (!pageAllowed && (pathname === "/admin/dashboard" || pathname === "/admin")) router.replace(homePath);
-  }, [pageAllowed, pathname, homePath, router]);
+  }, [expertActor, pageAllowed, pathname, homePath, router]);
 
   const isActive = useMemo(
     () => ({
@@ -298,12 +304,13 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
       </div>
     );
 
-  // Fewer, larger groups: single-item groups only repeated their item's name.
+  // Group navigation by operating purpose; each item remains permission-filtered below.
   const groups: { title: string; items: NavItem[]; collapsible?: boolean }[] = [
     { title: "", items: navGroupOverview },
     { title: t("admin.sidebar.group.content"), items: navGroupContent },
-    { title: t("admin.sidebar.group.operations"), items: [...navGroupInterviews, ...navGroupAiOps] },
-    { title: t("admin.sidebar.group.system"), items: [...navGroupPeople, ...navGroupSystem] },
+    { title: t("admin.sidebar.group.operations"), items: [...navGroupPeople, ...navGroupInterviews] },
+    { title: t("admin.sidebar.group.aiOps"), items: navGroupAiOps },
+    { title: t("admin.sidebar.group.system"), items: navGroupSystem },
     { title: t("admin.sidebar.group.soon"), items: navGroupSoon, collapsible: true },
   ]
     .map((group) => ({ ...group, items: group.items.filter((item) => canOpenAdminPath(item.href, roles)) }))
@@ -358,8 +365,10 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
     <nav className="space-y-3 pt-1" aria-label={t("fixAdmin.shell.menuTitle")}>
       {groups.map((group, groupIdx) => {
         const groupActive = navReady && group.items.some((item) => item.active);
-        // The "coming soon" group stays folded (one row) unless opened or one of its pages is open.
-        const folded = group.collapsible && !soonOpen && !groupActive;
+        // Keep each navigation group independently foldable and always reveal the active route.
+        const folded = group.collapsible
+          ? !soonOpen && !groupActive
+          : !groupActive && !(expandedNavGroups[group.title] ?? true);
         if (group.collapsible && collapsed && !groupActive) return null;
         return (
           <div key={group.title || "home"}>
@@ -378,7 +387,16 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
                 <ChevronDown className={`size-3 transition-transform ${folded ? "" : "rotate-180"}`} aria-hidden="true" />
               </button>
             ) : !collapsed && group.title ? (
-              <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8A98B8]">{group.title}</p>
+              <button
+                type="button"
+                onClick={() => setExpandedNavGroups((current) => ({ ...current, [group.title]: !folded }))}
+                aria-expanded={!folded}
+                className="flex w-full items-center gap-1.5 rounded-lg px-2.5 pb-1 text-left text-[10px] font-bold uppercase tracking-wider text-[#8A98B8] hover:text-[#607096]"
+              >
+                <span className="flex-1">{group.title}</span>
+                <span className="rounded-full bg-[#F0F4FC] px-1.5 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-[#607096]">{group.items.length}</span>
+                <ChevronDown className={`size-3 transition-transform ${folded ? "" : "rotate-180"}`} aria-hidden="true" />
+              </button>
             ) : null}
             {folded ? null : (
               <ul className="space-y-0.5">{group.items.map((item) => renderNavItem(item, collapsed, onNavigate))}</ul>

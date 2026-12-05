@@ -12,13 +12,14 @@ export default function DashboardPage() {
   const [videoError, setVideoError] = useState(false);
 
   const navigate = (href: string) => {
-    showNavigationLoading();
+    const isInterviewRoom = href.startsWith("/interview/room/") || href.startsWith("/practice/room/");
+    showNavigationLoading(isInterviewRoom ? "interview" : "page");
     router.push(href);
   };
 
   const startVideo = async () => {
     setVideoError(false);
-    showNavigationLoading();
+    showNavigationLoading("interview");
     router.push("/interview/select");
   };
 

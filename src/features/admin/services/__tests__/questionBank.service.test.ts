@@ -38,11 +38,15 @@ describe("question bank admin API contract", () => {
     await questionBankApi.attachRubric("qv-1", { criteria: [] });
     await questionBankApi.submit("qv-1");
     await questionBankApi.review("qv-1", "APPROVE");
-    await questionBankApi.approve("qv-1");
+    await questionBankApi.approve("qv-1", { answerable: true }, "ok");
+    await questionBankApi.publish("qv-1");
     expect(put).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/rubric", { criteria: [] });
     expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/submit");
-    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/reviews", { reviewType: "CONTENT", decision: "APPROVE", comment: undefined });
-    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/approve", { approvalPolicyVersion: "qb-approval-v1" });
+    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/reviews", { reviewType: "CONTENT", decision: "APPROVE", comment: undefined, checklist: {} });
+    // The expert approves with their checklist (AI proposal or peer submission)...
+    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/approve", { approvalPolicyVersion: "qb-approval-v1", checklist: { answerable: true }, comment: "ok" });
+    // ...or publishes their own draft straight into the bank.
+    expect(post).toHaveBeenCalledWith("/admin/question-bank/question-versions/qv-1/publish", { approvalPolicyVersion: "qb-expert-publish-v1" });
   });
 
   it("revises an approved version and edits the draft", async () => {

@@ -105,8 +105,7 @@ export type InterviewFrozenTurn = {
     canonicalLocale?: string;
     questionText?: string;
     objective?: string;
-    expectedPoints?: Array<Record<string, unknown>>;
-    rubric?: Record<string, unknown>;
+    // The server never sends rubric, expected points or solutions to the candidate.
     taxonomyTarget?: Record<string, unknown>;
   };
 };
@@ -150,6 +149,8 @@ export type InterviewRuntimeSession = {
   /** List endpoint only: latest overall score (0–10), null when not evaluated. */
   overallScore?: number | null;
   evaluatedAt?: string | null;
+  /** List endpoint only: where background grading stands (NONE · PENDING · GRADED · FAILED · NOT_GRADABLE). */
+  evaluationStatus?: "NONE" | "PENDING" | "GRADED" | "FAILED" | "NOT_GRADABLE";
   /** List endpoint only: competency scores of that evaluation; absent on older backends. */
   competencyScores?: Array<{ competency: string; score: number; weight?: number }>;
   totalTurns?: number;

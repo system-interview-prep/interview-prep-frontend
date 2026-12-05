@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Cpu, Mic } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Box, Cpu, Database, Mic, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import AdminPageHeader from "@features/admin/components/primitives/AdminPageHeader";
 import AdminSection from "@features/admin/components/primitives/AdminSection";
@@ -10,6 +11,7 @@ import { usePolledResource } from "@features/admin/pipeline/hooks/usePolledResou
 import { Chip, Muted, TableShell, Th } from "@features/admin/pipeline/components/ui";
 import { clock, fill, purposeLabel, tr } from "@features/admin/pipeline/utils/pipelineFormat";
 import { aiAdminService, type ConfiguredModel } from "../services/aiAdmin.service";
+import { questionBankApi, type EmbeddingStatus } from "@features/admin/services/questionBank.service";
 
 const PROVIDER_LABEL: Record<string, string> = {
   openai: "OpenAI",
@@ -26,6 +28,71 @@ const PROVIDER_LABEL: Record<string, string> = {
 function providerLabel(provider: string | null | undefined): string {
   if (!provider) return "—";
   return PROVIDER_LABEL[provider.toLowerCase()] ?? provider;
+}
+
+/** The question-bank embedding index: live numbers from Core, and the admin's reindex switch. */
+function EmbeddingIndexSection() {
+  const { t } = useLanguage();
+  const [status, setStatus] = useState<EmbeddingStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    questionBankApi.embeddingStatus()
+      .then(({ data }) => { if (!cancelled) { setStatus(data); setFailed(false); } })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [tick]);
+
+  async function reindex(force: boolean) {
+    setBusy(true); setMessage(null);
+    try {
+      const { data } = await questionBankApi.reindexEmbeddings(force);
+      setMessage(t(data.queued ? "aiAdmin.embeddings.queued" : "aiAdmin.embeddings.notQueued"));
+      window.setTimeout(() => setTick((n) => n + 1), 4000);
+    } catch {
+      setMessage(t("aiAdmin.embeddings.reindexFailed"));
+    } finally { setBusy(false); }
+  }
+
+  const pct = status && status.activeVersions > 0 ? Math.round((status.embedded / status.activeVersions) * 100) : 0;
+  return (
+    <AdminSection
+      title={t("aiAdmin.embeddings.title")}
+      description={t("aiAdmin.embeddings.note")}
+      action={status ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void reindex(false)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4F3] bg-white px-3 py-2 text-xs font-semibold text-[#14244B] disabled:opacity-60">
+            <RefreshCw className={`size-3.5 ${busy ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />{t("aiAdmin.embeddings.reindexMissing")}
+          </button>
+          <button type="button" onClick={() => void reindex(true)} disabled={busy} className="rounded-xl border border-[#F3DFB0] bg-[#FFFBF2] px-3 py-2 text-xs font-semibold text-[#8A5A00] disabled:opacity-60">{t("aiAdmin.embeddings.reindexAll")}</button>
+        </div>
+      ) : undefined}
+    >
+      {failed ? <Muted>{t("aiAdmin.embeddings.loadError")}</Muted> : !status ? <Muted>{t("aiPipeline.loading")}</Muted> : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <AdminMetricCard title={t("aiAdmin.embeddings.active")} value={status.activeVersions} subtitle={t("aiAdmin.embeddings.activeSub")} icon={Database} />
+            <AdminMetricCard title={t("aiAdmin.embeddings.embedded")} value={`${status.embedded} (${pct}%)`} subtitle={fill(t("aiAdmin.embeddings.modelSub"), { model: status.model, dim: String(status.dimension) })} icon={Box} />
+            <AdminMetricCard title={t("aiAdmin.embeddings.missing")} value={status.missing} subtitle={t("aiAdmin.embeddings.missingSub")} icon={Box} />
+            <AdminMetricCard title={t("aiAdmin.embeddings.stale")} value={status.stale} subtitle={t("aiAdmin.embeddings.staleSub")} icon={Box} />
+          </div>
+          <p className="text-xs text-[#607096]">
+            {status.lastEmbeddedAt ? fill(t("aiAdmin.embeddings.lastRun"), { at: `${new Date(status.lastEmbeddedAt).toLocaleDateString("vi-VN")} ${clock(status.lastEmbeddedAt)}` }) : t("aiAdmin.embeddings.neverRun")}
+            {" · "}
+            {t(status.enabled ? "aiAdmin.embeddings.pipelineOn" : "aiAdmin.embeddings.pipelineOff")}
+            {" · "}
+            {t(status.plannerUsesEmbeddings ? "aiAdmin.embeddings.plannerOn" : "aiAdmin.embeddings.plannerOff")}
+          </p>
+          {status.byModel.length > 1 && <Muted>{t("aiAdmin.embeddings.byModel")}: {status.byModel.map((row) => `${row.model} (${row.count})`).join(", ")}</Muted>}
+          {message && <p role="status" className="text-xs font-semibold text-[#204195]">{message}</p>}
+        </div>
+      )}
+    </AdminSection>
+  );
 }
 
 /** Provider and model of each AI feature: from the backend configuration, and as seen in the call log. */
@@ -122,6 +189,8 @@ export default function AdminAiModelsClient() {
           </tbody>
         </TableShell>
       </AdminSection>
+
+      <EmbeddingIndexSection />
 
       <AdminSection
         title={fill(t("aiAdmin.models.observed"), { n: data.windowDays })}

@@ -88,10 +88,12 @@ export const ADMIN_KINDS: ReadonlySet<SuggestionKind> = new Set(["VARIANT", "RET
 
 /** Whether these roles can accept / dismiss this kind (mirrors question_bank/insights.can_decide). */
 export function suggestionAbilities(kind: SuggestionKind, roles: readonly string[]): { accept: boolean; dismiss: boolean } {
+  void kind;
   const held = new Set(roles.map((role) => role.toUpperCase()));
-  if (held.has("ADMIN")) return { accept: true, dismiss: true };
-  // Reviewer and bank-manager duties belong to ADMIN since 28/10.
-  return { accept: !ADMIN_KINDS.has(kind) && held.has("QUESTION_AUTHOR"), dismiss: false };
+  // Every finding is the interview expert's decision; an admin account reads only
+  // (Core question_bank/insights.can_decide, expert-ownership plan phase 4).
+  const expert = held.has("QUESTION_AUTHOR") && !held.has("ADMIN");
+  return { accept: expert, dismiss: expert };
 }
 
 /** "45%" for a 0-1 rate, "—" when unknown. */

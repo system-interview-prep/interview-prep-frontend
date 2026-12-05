@@ -1,2 +1,6 @@
-import AdminQuestionAuthoringClient from "@features/admin/components/AdminQuestionAuthoringClient";
-export default function NewQuestionPage() { return <AdminQuestionAuthoringClient />; }
+import { redirect } from "next/navigation";
+
+/** Admins read the bank only; writing a question is the interview expert's job (expert portal). */
+export default function NewQuestionPage() {
+  redirect("/admin/question-bank");
+}

@@ -3,15 +3,14 @@
  *
  * Core checks every endpoint's roles; this only shapes the console so a
  * question author is not dropped on pages that answer 403 (dashboard, users,
- * system…). ADMIN sees everything and also reviews and approves questions:
- * the QUESTION_REVIEWER and QUESTION_BANK_ADMIN roles were folded into ADMIN
- * on 28/10 and no longer open anything.
+ * system…). ADMIN sees every admin page; QUESTION_AUTHOR uses the expert portal
+ * for agent monitoring and interview question work.
  */
 
 export const QUESTION_BANK_ROLES = ["QUESTION_AUTHOR"] as const;
 
 /** Pages the interview expert (QUESTION_AUTHOR) can use (their APIs accept that role). */
-const QUESTION_BANK_PAGES = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/profile"];
+const QUESTION_BANK_PAGES = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy", "/admin/question-quality", "/admin/profile"];
 
 const upper = (roles: readonly string[] | null | undefined) => (roles ?? []).map((role) => role.toUpperCase());
 
@@ -38,6 +37,13 @@ export function canOpenAdminPath(path: string, roles: readonly string[] | null |
 export function adminHomePath(roles: readonly string[] | null | undefined): string {
   if (!roles || roles.length === 0 || isFullAdmin(roles)) return "/admin/dashboard";
   return hasQuestionBankRole(roles) ? "/admin/question-bank" : "/admin/profile";
+}
+
+/** Map legacy admin links from the expert's shared QBank components into the expert portal. */
+export function expertPathFromAdminPath(path: string): string {
+  const expertAreas = ["/admin/question-bank", "/admin/rubrics", "/admin/interview-blueprints", "/admin/taxonomy", "/admin/question-quality"];
+  const area = expertAreas.find((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  return area ? path.replace(/^\/admin/, "/expert") : "/expert/dashboard";
 }
 
 /** The most senior role, for the badge under the name. */

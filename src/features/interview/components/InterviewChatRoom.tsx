@@ -69,6 +69,20 @@ export default function InterviewChatRoom({
 
   // Heartbeat + "left" signal while the room is open; the backend closes an abandoned chat after a grace period.
   const presence = useChatPresence(sessionId, Boolean(runtime) && runtime?.sessionStatus !== 'CLOSED');
+  // The clock stood still while the candidate was away: the server moved
+  // startedAt, so the timer and the deadline must be reloaded from it.
+  useEffect(() => {
+    if (!presence.pausedSeconds) return;
+    let active = true;
+    interviewChatApi.getRuntime(sessionId)
+      .then((fresh) => {
+        if (active) setRuntime((prev) => (prev ? { ...prev, ...fresh } : fresh));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [presence.pausedSeconds, sessionId]);
   const inactivity = useTextInactivity({
     enabled: Boolean(runtime?.currentTurn?.turnId) && runtime?.sessionStatus !== 'CLOSED'
       && runtime?.isAwaitingCandidate !== false

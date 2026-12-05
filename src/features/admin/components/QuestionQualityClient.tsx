@@ -11,6 +11,7 @@ import { usePolledResource } from "@features/admin/pipeline/hooks/usePolledResou
 import { Chip, Muted, TableShell, Th } from "@features/admin/pipeline/components/ui";
 import { fill, tr } from "@features/admin/pipeline/utils/pipelineFormat";
 import { adminOpsService, type QuestionQualityGroup } from "@features/admin/services/adminOps.service";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 
 const WINDOWS = [7, 30, 90, 0] as const;
 type Window = (typeof WINDOWS)[number];
@@ -59,6 +60,7 @@ function sinceOf(days: Window): string | undefined {
 /** Asked questions grouped by stage and source: answered, skipped, scores, follow-ups, repeats, leaks. */
 export default function QuestionQualityClient() {
   const { t } = useLanguage();
+  const basePath = useAdminBasePath();
   const [days, setDays] = useState<Window>(30);
   const [includeDemo, setIncludeDemo] = useState(false);
   const { state, refresh } = usePolledResource(
@@ -113,7 +115,8 @@ export default function QuestionQualityClient() {
       title={t("adminOps.quality.title")}
       description={t("adminOps.quality.subtitle")}
       breadcrumbs={[
-        { label: t("fixAdmin.detail.breadcrumbAdmin"), href: "/admin/dashboard" },
+        { label: basePath === "/expert" ? t("expert.crumb") : t("fixAdmin.detail.breadcrumbAdmin"), href: `${basePath}/dashboard` },
+        { label: t("admin.sidebar.questionBank"), href: `${basePath}/question-bank` },
         { label: t("adminOps.quality.title") },
       ]}
       primaryAction={filters}

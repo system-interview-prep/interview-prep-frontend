@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { ConfirmDialog } from "@components/shared/ConfirmDialog";
@@ -35,6 +36,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
   const { t } = useLanguage();
   const router = useRouter();
+  const basePath = useAdminBasePath();
   const [version, setVersion] = useState<BlueprintVersion | null>(null);
   const [draft, setDraft] = useState<BlueprintDefinition | null>(null);
   const [name, setName] = useState("");
@@ -122,7 +124,7 @@ export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
     setBusy(true);
     try {
       const { data } = await interviewBlueprintApi.create({ basedOnId: id });
-      router.push(`/admin/interview-blueprints/${data.id}`);
+      router.push(`${basePath}/interview-blueprints/${data.id}`);
     } catch (error) {
       fail(error);
       setBusy(false);
@@ -199,7 +201,7 @@ export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
     <div className="space-y-6">
       <AdminPageHeader
         title={`${fmt(t("blueprint.versionLabel"), { n: version.version })} · ${version.name}`}
-        breadcrumbs={[{ label: t("blueprint.title"), href: "/admin/interview-blueprints" }, { label: `v${version.version}` }]}
+        breadcrumbs={[{ label: t("blueprint.title"), href: `${basePath}/interview-blueprints` }, { label: `v${version.version}` }]}
         statusBadge={<AdminStatusBadge status={BLUEPRINT_STATUS_TONE[version.status]} label={t(`blueprint.status.${version.status}`)} />}
         primaryAction={
           <div className="flex flex-wrap gap-2">

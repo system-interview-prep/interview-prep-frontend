@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -15,17 +15,20 @@ import {
   type InterviewRuntimeSession,
 } from "@/features/interview/services/interviewRuntime.service";
 import InterviewReportView, { type ReflectionState } from "@/features/interview/components/InterviewReportView";
+import { canGradeNow, nextStep, pollDelayMs, type EvaluationStatus } from "@/features/interview/reportPolling";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { fmt } from "@/i18n/format";
 
 type PageState =
   | { kind: "loading" }
-  | { kind: "evaluating" }
+  /** Grading runs on the worker; the page polls. `retryAt` after a transient failure. */
+  | { kind: "evaluating"; since: number; retryAt: string | null }
   | { kind: "ready" }
   // title/body are i18n keys, translated at render time.
-  | { kind: "no-report"; title: string; body: string }
+  | { kind: "no-report"; title: string; body: string; canRegrade?: boolean }
   | { kind: "error"; title: string; body: string; code: ErrorCode };
 
-type ErrorCode = "notFound" | "notEnded" | "busy" | "auth" | "generic" | "missingId";
+type ErrorCode = "notFound" | "notEnded" | "busy" | "failed" | "auth" | "generic" | "missingId";
 
 function statusOf(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;
@@ -46,7 +49,7 @@ function friendlyError(err: unknown): { title: string; body: string; code: Error
 }
 
 export default function InterviewResultsPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const routeParams = useParams();
   const searchParams = useSearchParams();
@@ -57,16 +60,80 @@ export default function InterviewResultsPage() {
   const [session, setSession] = useState<InterviewRuntimeSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [reflection, setReflection] = useState<ReflectionState | null>(null);
+  // Whether this page already asked for grading: a status of NONE after that
+  // is not a reason to ask again in a loop.
+  const requestedRef = useRef(false);
+  // applyStatus may ask for grading, and requestGrading applies the answer: the
+  // ref breaks the cycle between the two callbacks.
+  const requestGradingRef = useRef<(options?: { inline?: boolean }) => Promise<void>>(async () => undefined);
 
-  const evaluate = useCallback(async () => {
-    setState({ kind: "evaluating" });
+  const showReport = useCallback(async () => {
     try {
-      setReport(await interviewReportApi.evaluateSession(sessionId));
+      setReport(await interviewReportApi.getEvaluation(sessionId));
       setState({ kind: "ready" });
     } catch (err) {
       setState({ kind: "error", ...friendlyError(err) });
     }
   }, [sessionId]);
+
+  /** One status answer decides what the page shows next. */
+  const applyStatus = useCallback(
+    async (status: EvaluationStatus, since: number) => {
+      const step = nextStep(status);
+      switch (step.kind) {
+        case "fetch-report":
+          await showReport();
+          return;
+        case "wait":
+          setState({ kind: "evaluating", since, retryAt: step.retryAt });
+          return;
+        case "failed":
+          setState({ kind: "error", ...errorKeys("failed") });
+          return;
+        case "not-gradable": {
+          const key = step.reason === "unreadable_transcript" ? "unreadable" : "nothing";
+          setState({
+            kind: "no-report",
+            title: `report.page.noReport.notGradable.${key}.title`,
+            body: `report.page.noReport.notGradable.${key}.body`,
+            canRegrade: step.reason === "unreadable_transcript",
+          });
+          return;
+        }
+        default:
+          if (requestedRef.current) {
+            setState({ kind: "error", ...errorKeys("generic") });
+            return;
+          }
+          await requestGradingRef.current();
+      }
+    },
+    [showReport]
+  );
+
+  /** Ask the server for the report: it is returned at once, or grading is queued and the page waits. */
+  const requestGrading = useCallback(
+    async (options: { inline?: boolean } = {}) => {
+      requestedRef.current = true;
+      const since = Date.now();
+      setState({ kind: "evaluating", since, retryAt: null });
+      try {
+        const result = await interviewReportApi.evaluateSession(sessionId, options);
+        if (result.kind === "report") {
+          setReport(result.report);
+          setState({ kind: "ready" });
+          return;
+        }
+        await applyStatus(result.status, since);
+      } catch (err) {
+        setState({ kind: "error", ...friendlyError(err) });
+      }
+    },
+    [applyStatus, sessionId]
+  );
+  useEffect(() => {
+    requestGradingRef.current = requestGrading;
+  }, [requestGrading]);
 
   const load = useCallback(async () => {
     if (!sessionId) {
@@ -141,8 +208,60 @@ export default function InterviewResultsPage() {
       });
       return;
     }
-    await evaluate();
-  }, [evaluate, sessionId]);
+    // Grading was queued when the session closed; ask where it stands before asking again.
+    try {
+      await applyStatus(await interviewReportApi.getEvaluationStatus(sessionId), Date.now());
+    } catch {
+      await requestGrading();
+    }
+  }, [applyStatus, requestGrading, sessionId]);
+
+  // While the worker grades, poll the status: every 5 s, every 30 s after ten
+  // minutes, never while the tab is hidden (and at once when it is shown again).
+  useEffect(() => {
+    if (state.kind !== "evaluating") return;
+    const { since } = state;
+    let active = true;
+    let timer: number | null = null;
+    const poll = async () => {
+      if (!active) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        timer = window.setTimeout(() => void poll(), pollDelayMs(Date.now() - since));
+        return;
+      }
+      try {
+        const status = await interviewReportApi.getEvaluationStatus(sessionId);
+        if (!active) return;
+        if (status.status === "PENDING" || (status.status === "FAILED" && !status.permanent)) {
+          // Still waiting: keep the page's own clock, refresh the retry time.
+          setState((prev) =>
+            prev.kind === "evaluating" && prev.retryAt === status.nextRetryAt
+              ? prev
+              : { kind: "evaluating", since, retryAt: status.nextRetryAt }
+          );
+          timer = window.setTimeout(() => void poll(), pollDelayMs(Date.now() - since));
+          return;
+        }
+        await applyStatus(status, since);
+      } catch {
+        if (!active) return;
+        timer = window.setTimeout(() => void poll(), pollDelayMs(Date.now() - since));
+      }
+    };
+    timer = window.setTimeout(() => void poll(), pollDelayMs(Date.now() - since));
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        if (timer !== null) window.clearTimeout(timer);
+        void poll();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [applyStatus, sessionId, state]);
 
   // Grading is one request, so these phases are time-based captions, not real progress.
   const [evalStage, setEvalStage] = useState(0);
@@ -157,6 +276,21 @@ export default function InterviewResultsPage() {
       setEvalStage(0);
     };
   }, [state.kind]);
+
+  // Offer "grade now" once the wait has been long (the worker may be down).
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (state.kind !== "evaluating") return;
+    const { since } = state;
+    const check = () => setLongWait(canGradeNow(Date.now() - since));
+    // The first check runs off the render path (a new wait starts "short").
+    const first = window.setTimeout(check, 0);
+    const timer = window.setInterval(check, 30_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [state]);
 
   useEffect(() => {
     // Data fetch on mount; state updates happen after awaits.
@@ -175,6 +309,14 @@ export default function InterviewResultsPage() {
     },
     [sessionId]
   );
+
+  const retryTime = (value: string | null) => {
+    if (!value) return null;
+    const at = new Date(value);
+    return Number.isNaN(at.getTime())
+      ? null
+      : at.toLocaleTimeString(lang === "vi" ? "vi-VN" : "en-US", { hour: "2-digit", minute: "2-digit" });
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F7FB] font-sans text-[#14244B] print:min-h-0 print:bg-white">
@@ -224,12 +366,30 @@ export default function InterviewResultsPage() {
             {state.kind === "evaluating" && (
               <>
                 <p className="mt-2 text-sm leading-relaxed text-[#607096]">{t("report.page.evaluatingBody")}</p>
+                <p className="mt-2 text-sm font-semibold leading-relaxed text-[#14244B]">{t("report.page.waiting.canLeave")}</p>
+                {retryTime(state.retryAt) ? (
+                  <p className="mt-2 text-sm leading-relaxed text-[#8A5A00]">
+                    {fmt(t("report.page.waiting.retryAt"), { time: retryTime(state.retryAt) ?? "" })}
+                  </p>
+                ) : null}
                 <ProcessStatus
                   className="mt-6 text-left"
                   phases={["step1", "step2", "step3"].map((step) => t(`uxInterview.report.eval.${step}`))}
                   activeIndex={evalStage}
                   message={t("uxInterview.report.eval.note")}
                 />
+                {longWait ? (
+                  <div className="mt-6 space-y-3">
+                    <p className="text-sm leading-relaxed text-[#607096]">{t("report.page.waiting.long")}</p>
+                    <button
+                      type="button"
+                      onClick={() => void requestGrading({ inline: true })}
+                      className="inline-flex h-10 items-center rounded-xl bg-[#204195] px-6 text-sm font-semibold text-white transition hover:bg-[#183275]"
+                    >
+                      {t("report.page.waiting.gradeNow")}
+                    </button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>
@@ -238,11 +398,12 @@ export default function InterviewResultsPage() {
             <h3 className="font-display text-lg font-bold text-[#14244B]">{t(state.title)}</h3>
             <p className="text-sm leading-relaxed text-[#607096]">{t(state.body)}</p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {state.kind === "error" && (state.code === "generic" || state.code === "busy") && (
+              {((state.kind === "error" && (state.code === "generic" || state.code === "busy" || state.code === "failed"))
+                || (state.kind === "no-report" && state.canRegrade)) && (
                 <>
                   <button
                     type="button"
-                    onClick={() => void evaluate()}
+                    onClick={() => void requestGrading()}
                     className="inline-flex h-10 items-center rounded-xl bg-[#204195] px-6 text-sm font-semibold text-white transition hover:bg-[#183275]"
                   >
                     {t("report.page.regrade")}

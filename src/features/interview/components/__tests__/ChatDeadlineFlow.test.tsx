@@ -7,7 +7,7 @@ import { chatDeadlineDelay } from '../../utils/chatDeadline';
 import { roomVi } from '@/i18n/dicts/room.dict';
 
 const api = vi.hoisted(() => ({ start: vi.fn(), getRuntime: vi.fn(), sendMessage: vi.fn(), complete: vi.fn(),
-  get: vi.fn(), getReflection: vi.fn(), getEvaluation: vi.fn(), evaluateSession: vi.fn() }));
+  get: vi.fn(), getReflection: vi.fn(), getEvaluation: vi.fn(), getEvaluationStatus: vi.fn(), evaluateSession: vi.fn() }));
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => nav,
   useParams: () => ({ id: 'five-minute-chat' }), useSearchParams: () => new URLSearchParams() }));
@@ -166,10 +166,33 @@ describe('Chat selected duration -> Core closure -> grading page', () => {
     api.get.mockResolvedValue({ sessionId: 'five-minute-chat', endedAt: '2026-11-07T02:05:00Z', endReason: 'HARD_TIMEOUT' });
     api.getReflection.mockResolvedValue(null);
     api.getEvaluation.mockRejectedValue({ response: { status: 404 } });
+    // No job yet (an older backend, or the close did not queue one): the page asks for grading.
+    api.getEvaluationStatus.mockResolvedValue({ status: 'NONE', permanent: false, reason: null, attempt: 0, nextRetryAt: null });
     api.evaluateSession.mockReturnValue(new Promise(() => undefined));
     await act(async () => root.render(<InterviewResultsPage />));
-    expect(api.evaluateSession).toHaveBeenCalledExactlyOnceWith('five-minute-chat');
+    expect(api.evaluateSession).toHaveBeenCalledExactlyOnceWith('five-minute-chat', {});
     expect(container.textContent).toContain('Đang');
+  });
+
+  it('waits for the worker when grading was queued at the close, without asking again', async () => {
+    await mount(); await advance(300_000);
+    const data = closed();
+    data.messages.push({ ...runtime().messages[0], role: 'user', messageType: 'CANDIDATE_ANSWER',
+      messageId: 'a-1', content: 'Câu trả lời đã gửi', sequence: 2 });
+    api.getRuntime.mockResolvedValue(data);
+    api.get.mockResolvedValue({ sessionId: 'five-minute-chat', endedAt: '2026-11-07T02:05:00Z', endReason: 'HARD_TIMEOUT' });
+    api.getReflection.mockResolvedValue(null);
+    api.getEvaluation.mockRejectedValue({ response: { status: 404 } });
+    api.getEvaluationStatus.mockResolvedValue({ status: 'PENDING', permanent: false, reason: null, attempt: 1, nextRetryAt: null });
+    await act(async () => root.render(<InterviewResultsPage />));
+    expect(api.evaluateSession).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Đang');
+    // The worker finishes: the next poll fetches the report.
+    api.getEvaluationStatus.mockResolvedValue({ status: 'GRADED', permanent: false, reason: null, attempt: 1, nextRetryAt: null });
+    api.getEvaluation.mockResolvedValue({ sessionId: 'five-minute-chat', overallScore: 7.5 });
+    await advance(5_000);
+    expect(api.getEvaluation).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Báo cáo hoàn tất');
   });
 });
 

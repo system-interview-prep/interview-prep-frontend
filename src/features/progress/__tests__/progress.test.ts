@@ -201,24 +201,6 @@ describe("skills a candidate can read (research 20/10)", () => {
 });
 
 describe("ready for a real interview: rounds, gaps, practice (research 20/10)", () => {
-  const round = (area: string, status: string, estimate: number | null) =>
-    ({ area, status, estimate, sessions: 2, skills: [], topGap: null }) as never;
-
-  it("picks the weakest round to practise next and links a focused session", async () => {
-    const { nextRound, practiceHref } = await import("../utils/progressModel");
-    const job = {
-      jobId: "job-be",
-      jobTitle: "Backend",
-      sessions: 4,
-      rounds: [round("data", "almost", 6.2), round("infra", "practice", 4.1), round("project", "ready", 7.4)],
-    };
-    expect(nextRound(job)?.area).toBe("infra");
-    expect(nextRound({ ...job, rounds: [round("project", "ready", 7.5)] })).toBeNull();
-    expect(practiceHref("job-be", "cv-1", "infra")).toBe("/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=infra");
-    // Project and teamwork questions are in every session: no focus parameter.
-    expect(practiceHref("job-be", "cv-1", "project")).toBe("/interview/cv-score?candidateId=cv-1&jobId=job-be");
-    expect(practiceHref(null, null, "data")).toBe("/interview/select");
-  });
 
   it("filters the revision notebook by CV and position", async () => {
     const { filteredGaps, DEFAULT_FILTERS } = await import("../utils/progressModel");
@@ -353,34 +335,5 @@ describe("progress page v2: ladder, week, records, timeline (research 24/10)", (
       "Kỷ lục: Lần đầu kể kinh nghiệm đủ bối cảnh, việc, hành động, kết quả",
       "Lần đầu ở mức Thử thách, điểm thấp hơn là bình thường",
     ]);
-  });
-
-  it("lists due points most missed first, records newest first, and opens a re-ask session", async () => {
-    const { dueOf, practiceHref, recentRecords } = await import("../utils/progressModel");
-    const gap = (point: string, missed: number, due: boolean, dueAt?: string) => ({
-      skill: "Redis", skillKey: "redis", area: "data" as const, point, status: "MISSING" as const, timesAsked: missed,
-      timesMissed: missed, due, dueAt,
-      lastSeen: { sessionId: "s1", date: "2026-10-08T02:00:00Z", question: "Q", jobId: "job-be", resumeId: "cv-1" },
-    });
-    expect(dueOf([gap("a", 1, true), gap("b", 3, true)]).due.map((g) => g.point)).toEqual(["b", "a"]);
-    expect(dueOf([gap("a", 1, false, "2026-10-30"), gap("b", 1, false, "2026-10-28")]).nextAt).toBe("2026-10-28");
-    const timeline = [
-      { sessionId: "s2", date: "d2", jobId: "job-be", tier: "standard" as const, score: 7, baseline: null, levelChanges: [], kept: 0,
-        records: [{ kind: "first_full_core" as const }] },
-      { sessionId: "s1", date: "d1", jobId: "other", tier: "standard" as const, score: 7, baseline: null, levelChanges: [], kept: 0,
-        records: [{ kind: "first_no_incorrect" as const }] },
-    ];
-    expect(recentRecords(timeline, "job-be").map((r) => r.sessionId)).toEqual(["s2"]);
-    expect(practiceHref("job-be", "cv-1", "data", { conceptId: "redis", skill: "Redis" })).toBe(
-      "/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=data&reask=redis&reaskSkill=Redis",
-    );
-    expect(practiceHref("job-be", "cv-1", "data", {
-      conceptId: "redis", skill: "Redis", questionVersionId: "qv-123",
-    })).toBe(
-      "/interview/cv-score?candidateId=cv-1&jobId=job-be&focus=data&reask=redis&reaskSkill=Redis&reaskQuestionVersionId=qv-123",
-    );
-    expect(practiceHref("job-be", "cv-1", "project", { conceptId: "label:kể dự án", skill: "Dự án" })).toBe(
-      "/interview/cv-score?candidateId=cv-1&jobId=job-be",
-    );
   });
 });

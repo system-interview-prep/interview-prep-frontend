@@ -250,7 +250,7 @@ export function JobInterviewCvModal({ open, jobTitle, jobProfileId, reaskConcept
       jobTitle,
       attemptId: attempt.id,
     });
-    showNavigationLoading();
+    showNavigationLoading("assessment");
     onClose();
     router.push(`/interview/cv-score?${params.toString()}`);
   };
@@ -417,7 +417,7 @@ export function JobInterviewCvModal({ open, jobTitle, jobProfileId, reaskConcept
       /* ignore */
     }
 
-    showNavigationLoading();
+    showNavigationLoading("matching");
     const params = new URLSearchParams({
       candidateId: selectedCvId,
       jobId: jobProfileId,

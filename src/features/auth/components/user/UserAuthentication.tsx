@@ -66,7 +66,7 @@ export default function UserAuthentication({ defaultMode = "login" }: { defaultM
 
   useEffect(() => {
     const role = getCookie("role")?.toLowerCase();
-    const token = getCookie("access_token") || (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
+    const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
     if (token) {
       if (role === "admin") router.replace(nextUrl ?? "/admin/dashboard");
       else router.replace(nextUrl ?? "/dashboard");
