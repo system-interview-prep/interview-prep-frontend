@@ -13,8 +13,17 @@ import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
+const LOADING_MESSAGES = {
+  page: "userDash.loading",
+  interview: "navigation.loading",
+  matching: "navigation.matching",
+  assessment: "navigation.assessment",
+} as const;
+
+type NavigationLoadingIntent = keyof typeof LOADING_MESSAGES;
+
 type NavigationLoadingContextValue = {
-  showNavigationLoading: () => void;
+  showNavigationLoading: (intent?: NavigationLoadingIntent) => void;
   hideNavigationLoading: () => void;
 };
 
@@ -36,25 +45,28 @@ export function useNavigationLoadingOptional(): NavigationLoadingContextValue | 
 export function NavigationLoadingProvider({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const pathname = usePathname();
-  const [visible, setVisible] = useState(false);
+  const [intent, setIntent] = useState<NavigationLoadingIntent | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
 
-  const showNavigationLoading = useCallback(() => setVisible(true), []);
-  const hideNavigationLoading = useCallback(() => setVisible(false), []);
+  const showNavigationLoading = useCallback(
+    (nextIntent: NavigationLoadingIntent = "page") => setIntent(nextIntent),
+    [],
+  );
+  const hideNavigationLoading = useCallback(() => setIntent(null), []);
 
   useEffect(() => {
-    queueMicrotask(() => setVisible(false));
-  }, [pathname]);
+    queueMicrotask(hideNavigationLoading);
+  }, [pathname, hideNavigationLoading]);
 
   useEffect(() => {
-    if (!visible) return;
-    const id = window.setTimeout(() => setVisible(false), 15_000);
+    if (!intent) return;
+    const id = window.setTimeout(hideNavigationLoading, 15_000);
     return () => window.clearTimeout(id);
-  }, [visible]);
+  }, [intent, hideNavigationLoading]);
 
   const value = useMemo(
     () => ({ showNavigationLoading, hideNavigationLoading }),
@@ -63,18 +75,17 @@ export function NavigationLoadingProvider({ children }: { children: React.ReactN
 
   const overlay =
     mounted &&
-    visible &&
+    intent &&
     createPortal(
       <div
         className="fixed inset-0 z-[10000] flex flex-col items-center justify-center gap-4 bg-[#F8FAFC]/85 backdrop-blur-sm"
         role="status"
         aria-busy="true"
         aria-live="polite"
-        aria-label={t("navigation.loadingAria")}
       >
-        <Loader2 className="animate-spin size-12 text-[#204195]" />
+        <Loader2 aria-hidden="true" className="animate-spin size-12 text-[#204195]" />
         <p className="max-w-xs text-center text-sm font-semibold text-[#14244B]">
-          {t("navigation.loading")}
+          {t(LOADING_MESSAGES[intent])}
         </p>
       </div>,
       document.body
