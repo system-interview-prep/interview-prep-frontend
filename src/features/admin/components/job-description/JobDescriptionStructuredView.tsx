@@ -87,6 +87,24 @@ function minimumExperienceLabel(t: Translate, months?: number | null): string | 
   return fmt(t("adminUiJd.detail.minMonths"), { n: months });
 }
 
+function segmentRawText(text: string): string[] {
+  const normalized = text
+    .replace(/\r\n?/g, "\n")
+    // OCR often flattens line breaks. Restore common section labels before
+    // splitting so headings remain visible even when they follow a sentence.
+    .replace(/\s*(?=(?:Job\s+title|Industry|Job\s+description|Job\s+requirements)\s*:)/gi, "\n")
+    .replace(/\s+(?=(?:Thông\s+tin\s+chung|Quy\s+trình\s+đào\s+tạo|Công\s+việc)\s*:)/gi, "\n")
+    .replace(/:\s*(?=•)/g, ":\n")
+    .replace(/[ \t]*•[ \t]*/g, "\n• ")
+    .replace(/(:)[ \t]*(?=(?:Thông\s+tin\s+chung|Quy\s+trình\s+đào\s+tạo|Công\s+việc|Job\s+requirements|Job\s+description|Job\s+title|Industry)\s*:)/gi, "$1\n")
+    .replace(/([.!?;])[ \t]*(?=(?:Tham gia|Nắm được|Đã có|Full-time|Sinh viên|Đối tượng|Kỹ năng)\b)/g, "$1\n");
+
+  return normalized
+    .split(/\n\s*\n|(?=^\s*(?:#{1,6}\s+|(?:job\s+description|about\s+(?:the\s+)?role|responsibilities|requirements|qualifications|skills|benefits|what\s+you(?:'|’)ll\s+do|what\s+we(?:'|’)re\s+looking\s+for|thông tin chung|quy trình đào tạo|công việc|job title|industry)\s*:?\s*$|(?:mô tả công việc|về vị trí|trách nhiệm|yêu cầu|quyền lợi|kỹ năng)\s*:?\s*$))/im)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 /**
  * One requirement the way a candidate reads it: the sentence from the posting
  * plus the few facts that decide whether they can apply. Taxonomy concepts,
@@ -195,7 +213,17 @@ const MARKDOWN_COMPONENTS = {
  * scores, evidence spans, parser versions and coverage flags are pipeline
  * bookkeeping. They are still reviewable in the create/version screen.
  */
-export default function JobDescriptionStructuredView({ profile }: { profile: JobProfile }) {
+export default function JobDescriptionStructuredView({
+  profile,
+  candidate = false,
+  translatedDescription,
+  descriptionControls,
+}: {
+  profile: JobProfile;
+  candidate?: boolean;
+  translatedDescription?: string | null;
+  descriptionControls?: React.ReactNode;
+}) {
   const { t, lang } = useLanguage();
   const locale = localeOf(lang);
 
@@ -209,6 +237,7 @@ export default function JobDescriptionStructuredView({ profile }: { profile: Job
   const description = String(profile.description || "").trim();
   const rawText = String(profile.sourceText || profile.rawJdText || "").trim();
   const showRawText = rawText.length > 0 && rawText !== description;
+  const rawTextSegments = useMemo(() => segmentRawText(rawText), [rawText]);
 
   const companyName = profile.company?.name ?? jd?.companyName ?? null;
   const applyUrl = profile.source?.applyUrl ?? null;
@@ -221,7 +250,9 @@ export default function JobDescriptionStructuredView({ profile }: { profile: Job
           <p className="mt-2 text-sm font-semibold text-[#14244B]">
             {t("adminUiJd.detail.noStructured")}
           </p>
-          <p className="mt-1 text-xs text-[#607096]">{t("adminUiJd.detail.noStructuredHint")}</p>
+          {!candidate && (
+            <p className="mt-1 text-xs text-[#607096]">{t("adminUiJd.detail.noStructuredHint")}</p>
+          )}
         </div>
       ) : null}
 
@@ -291,6 +322,9 @@ export default function JobDescriptionStructuredView({ profile }: { profile: Job
             value={profile.primaryTaxonomy?.label ?? null}
           />
           <JdField label={t("adminUiJd.detail.postedAt")} value={dateLabel(locale, profile.postedAt)} />
+          {candidate && profile.source?.name && (
+            <JdField label={t("uxWs.jobDetail.source")} value={profile.source.name} />
+          )}
         </div>
 
         {keywords.length ? (
@@ -367,13 +401,16 @@ export default function JobDescriptionStructuredView({ profile }: { profile: Job
         description={t("adminUiJd.detail.descriptionHint")}
       >
         {description ? (
-          <details className="min-w-0">
+          <details className="min-w-0" open={candidate ? true : undefined}>
             <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-[#DCE4F3] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#607096] transition-colors hover:border-[#204195]/40 hover:text-[#204195] [&::-webkit-details-marker]:hidden">
               <ScrollText className="size-3.5" aria-hidden="true" />
               {fmt(t("adminUiJd.detail.showText"), { n: description.length })}
             </summary>
             <div className="mt-3 min-w-0 border-t border-[#F1F5F9] pt-3 text-sm leading-relaxed text-[#14244B] [overflow-wrap:anywhere]">
-              <ReactMarkdown components={MARKDOWN_COMPONENTS}>{description}</ReactMarkdown>
+              {descriptionControls}
+              <ReactMarkdown components={MARKDOWN_COMPONENTS}>
+                {translatedDescription ?? description}
+              </ReactMarkdown>
             </div>
           </details>
         ) : (
@@ -386,9 +423,13 @@ export default function JobDescriptionStructuredView({ profile }: { profile: Job
               <Layers className="size-3.5" aria-hidden="true" />
               {fmt(t("adminUiJd.detail.showRawText"), { n: rawText.length })}
             </summary>
-            <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#4A505C]">
-              {rawText}
-            </pre>
+            <div className="mt-3 max-h-96 space-y-3 overflow-auto rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#4A505C]">
+              {rawTextSegments.map((segment, index) => (
+                <p key={`${index}-${segment.slice(0, 32)}`} className="whitespace-pre-wrap break-words">
+                  {segment}
+                </p>
+              ))}
+            </div>
           </details>
         ) : null}
       </AdminSection>
