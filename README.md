@@ -165,6 +165,9 @@ pnpm dev
 
 Mở http://localhost:3000 trên trình duyệt.
 
+Nếu Turbopack báo `os error 10054` trên Windows, dừng dev server rồi chạy
+`pnpm dev:webpack` để tiếp tục phát triển bằng Webpack.
+
 ### Production build (local verify)
 
 `ash
