@@ -13,13 +13,15 @@ import AdminRowAction, { AdminRowActions } from "./primitives/AdminRowAction";
 import AdminPageHeader from "./primitives/AdminPageHeader";
 import AdminStatusBadge from "./primitives/AdminStatusBadge";
 import { lifecycleTone } from "./primitives/statusTone";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 
 const PAGE_SIZE = 20;
-const questionHref = (questionId: string) => `/admin/question-bank/${encodeURIComponent(questionId)}`;
+const questionHref = (basePath: string, questionId: string) => `${basePath}/question-bank/${encodeURIComponent(questionId)}`;
 
 export default function AdminRubricsClient() {
   const { t } = useLanguage();
   const router = useRouter();
+  const basePath = useAdminBasePath();
   const statusLabel = (value: string) => {
     const key = `fixAdmin.ops.qb.status.${value}`;
     const text = t(key);
@@ -68,7 +70,7 @@ export default function AdminRubricsClient() {
           : pagedItems.map((item) => <tr key={item.rubricId} className="hover:bg-[#F8FAFC]">
             <td className="w-1/2 px-6 py-4 align-top [overflow-wrap:anywhere]">
               {item.questionId
-                ? <Link href={questionHref(item.questionId)} title={item.stableKey} className="font-bold text-[#14244B] hover:text-[#204195] hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204195]/40">{item.stableKey}</Link>
+                ? <Link href={questionHref(basePath, item.questionId)} title={item.stableKey} className="font-bold text-[#14244B] hover:text-[#204195] hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204195]/40">{item.stableKey}</Link>
                 : <span className="font-bold text-[#14244B]" title={item.stableKey}>{item.stableKey}</span>}
               <span className="mt-1 block text-[11px] text-[#607096]">
                 {item.questionId
@@ -81,7 +83,7 @@ export default function AdminRubricsClient() {
             <td className="px-6 py-4 text-center align-top text-[#14244B] tabular-nums">{item.currentVersion?.totalWeight ?? "—"}</td>
             <td className="px-6 py-4 text-right align-top"><AdminStatusBadge status={lifecycleTone(item.currentVersion?.status)} label={statusLabel(item.currentVersion?.status || "NONE")} className="whitespace-nowrap" /></td>
             <td className="px-6 py-4 text-right align-top"><AdminRowActions>
-              <AdminRowAction icon={ExternalLink} label={t("fixAdmin.ops.rubrics.openQuestion")} tone="neutral" disabled={!item.questionId} title={item.questionId ? undefined : t("fixAdmin.ops.rubrics.noQuestion")} onClick={() => { if (item.questionId) router.push(questionHref(item.questionId)); }} />
+              <AdminRowAction icon={ExternalLink} label={t("fixAdmin.ops.rubrics.openQuestion")} tone="neutral" disabled={!item.questionId} title={item.questionId ? undefined : t("fixAdmin.ops.rubrics.noQuestion")} onClick={() => { if (item.questionId) router.push(questionHref(basePath, item.questionId)); }} />
             </AdminRowActions></td>
           </tr>)}
       </tbody></table></div>

@@ -121,8 +121,8 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The signed-in admin's own account: name and avatar can be changed, password for email accounts. */
-export default function AdminProfileClient() {
+/** The signed-in internal user's own account and security settings. */
+export default function AdminProfileClient({ expertMode = false }: { expertMode?: boolean }) {
   const { t } = useLanguage();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -180,13 +180,14 @@ export default function AdminProfileClient() {
     }
   };
 
+  const profileTitle = expertMode ? t("expert.profile.title") : t("admin.profile.adminProfileTitle");
   const header = (
     <AdminPageHeader
-      title={t("admin.profile.adminProfileTitle")}
-      description={t("adminOps.profile.subtitle")}
+      title={profileTitle}
+      description={expertMode ? t("expert.profile.subtitle") : t("adminOps.profile.subtitle")}
       breadcrumbs={[
-        { label: t("fixAdmin.detail.breadcrumbAdmin"), href: "/admin/dashboard" },
-        { label: t("admin.profile.adminProfileTitle") },
+        { label: expertMode ? t("expert.portal.title") : t("fixAdmin.detail.breadcrumbAdmin"), href: expertMode ? "/expert/dashboard" : "/admin/dashboard" },
+        { label: profileTitle },
       ]}
     />
   );

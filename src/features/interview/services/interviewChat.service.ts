@@ -137,6 +137,8 @@ export type ChatPresenceResponse = {
   open: boolean;
   /** When the candidate had left the room (page closed), if they just came back. */
   awaySince: string | null;
+  /** Seconds the interview clock stood still on this return (startedAt moved by as much); 0 when not away. */
+  pausedSeconds?: number;
   /** Minutes away after which the interview is closed as CANDIDATE_LEFT. */
   graceMinutes: number;
 };
@@ -159,8 +161,7 @@ export const interviewChatApi = {
   presenceLeft: (sessionId: string): void => {
     if (typeof window === "undefined") return;
     try {
-      const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-      const token = localStorage.getItem("accessToken") ?? (match ? decodeURIComponent(match[1]) : null);
+      const token = localStorage.getItem("accessToken");
       const base = String(apiClient.defaults.baseURL ?? "").replace(/\/$/, "");
       void fetch(`${base}/api/v1/interviews/sessions/${encodeURIComponent(sessionId)}/chat/presence`, {
         method: "POST",

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useAdminBasePath } from "@features/admin/useAdminBasePath";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { ConfirmDialog } from "@components/shared/ConfirmDialog";
@@ -35,6 +36,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
   const { t } = useLanguage();
   const router = useRouter();
+  const basePath = useAdminBasePath();
   const [version, setVersion] = useState<BlueprintVersion | null>(null);
   const [draft, setDraft] = useState<BlueprintDefinition | null>(null);
   const [name, setName] = useState("");
@@ -122,7 +124,7 @@ export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
     setBusy(true);
     try {
       const { data } = await interviewBlueprintApi.create({ basedOnId: id });
-      router.push(`/admin/interview-blueprints/${data.id}`);
+      router.push(`${basePath}/interview-blueprints/${data.id}`);
     } catch (error) {
       fail(error);
       setBusy(false);
@@ -199,7 +201,7 @@ export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
     <div className="space-y-6">
       <AdminPageHeader
         title={`${fmt(t("blueprint.versionLabel"), { n: version.version })} · ${version.name}`}
-        breadcrumbs={[{ label: t("blueprint.title"), href: "/admin/interview-blueprints" }, { label: `v${version.version}` }]}
+        breadcrumbs={[{ label: t("blueprint.title"), href: `${basePath}/interview-blueprints` }, { label: `v${version.version}` }]}
         statusBadge={<AdminStatusBadge status={BLUEPRINT_STATUS_TONE[version.status]} label={t(`blueprint.status.${version.status}`)} />}
         primaryAction={
           <div className="flex flex-wrap gap-2">
@@ -267,6 +269,36 @@ export default function InterviewBlueprintEditorClient({ id }: { id: string }) {
               <input value={name} disabled={!editable} onChange={(event) => setName(event.target.value)} maxLength={160} className="w-full rounded-xl border border-[#DCE4F3] px-3 py-2 text-sm disabled:bg-[#F8FAFC]" aria-label={t("blueprint.name")} />
               <textarea value={description} disabled={!editable} onChange={(event) => setDescription(event.target.value)} maxLength={400} rows={2} placeholder={t("blueprint.type.descriptionPlaceholder")} className="w-full rounded-xl border border-[#DCE4F3] px-3 py-2 text-sm disabled:bg-[#F8FAFC]" aria-label={t("blueprint.type.description")} />
               <textarea value={summary} disabled={!editable} onChange={(event) => setSummary(event.target.value)} rows={2} placeholder={t("blueprint.changeSummary")} className="w-full rounded-xl border border-[#DCE4F3] px-3 py-2 text-sm disabled:bg-[#F8FAFC]" aria-label={t("blueprint.changeSummary")} />
+            </div>
+          </AdminSection>
+
+          <AdminSection title={t("blueprint.contract.title")}>
+            <div className="space-y-3">
+              <p className="text-xs leading-5 text-[#607096]">{t("blueprint.contract.help")}</p>
+              <label className="block space-y-1 text-sm text-[#14244B]">
+                <span>{t("blueprint.contract.objective")}</span>
+                <textarea
+                  value={draft.contract.objective}
+                  disabled={!editable}
+                  maxLength={500}
+                  rows={3}
+                  onChange={(event) => set("contract", "objective", event.target.value)}
+                  className="w-full rounded-xl border border-[#DCE4F3] px-3 py-2 text-sm disabled:bg-[#F8FAFC]"
+                />
+              </label>
+              <label className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-[#14244B]">
+                <span>{t("blueprint.contract.coverage")}</span>
+                <select
+                  value={draft.contract.coverageTarget}
+                  disabled={!editable}
+                  onChange={(event) => set("contract", "coverageTarget", event.target.value as BlueprintDefinition["contract"]["coverageTarget"])}
+                  className="rounded-lg border border-[#DCE4F3] bg-white px-2 py-1.5 text-sm disabled:bg-[#F8FAFC]"
+                >
+                  <option value="all_frozen_questions">{t("blueprint.contract.coverageAll")}</option>
+                  <option value="job_must_haves">{t("blueprint.contract.coverageMustHave")}</option>
+                </select>
+              </label>
+              {toggle("contract", "requireBehavioralWhenEnabled", t("blueprint.contract.requireBehavioral"))}
             </div>
           </AdminSection>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { DEMO_DURATION_MINUTES, totalQuestionCount } from "@features/interview/utils/questionBudget";
 import { questionCountOf, useInterviewTypes } from "@features/interview/services/interviewTypes.service";
 import { InterviewTypePicker } from "@features/interview/components/InterviewTypePicker";
@@ -37,7 +37,6 @@ import { buildHumanizedRequirementsAndGroups } from "@features/matching/utils/ma
 import { useInterviewEntryPolicy } from "@features/interview/hooks/useInterviewEntryPolicy";
 import { entryBlockMessageKey, evaluateEntry } from "@features/interview/utils/entryGate";
 import { EntryWarningDialog } from "@features/interview/components/EntryWarningDialog";
-import { PracticeTierNote } from "@features/interview/components/PracticeTierNote";
 import { asFocusArea } from "@features/interview/services/interviewRuntime.service";
 import { loadCandidateJobFitAttempt } from "@features/matching/utils/fitHistory";
 
@@ -324,6 +323,8 @@ export function resolveFitBandGaugeColor(fitBand?: string, hasScore?: boolean): 
 
 function getFactorLabel(factor: string, t: Translate = viT) {
   switch (factor) {
+    case "requirement_coverage":
+      return { label: t("fit.factor.requirement_coverage.label"), desc: t("fit.factor.requirement_coverage.desc") };
     case "skill":
       return { label: t("fit.factor.skill.label"), desc: t("fit.factor.skill.desc") };
     case "experience":
@@ -333,7 +334,8 @@ function getFactorLabel(factor: string, t: Translate = viT) {
     case "language":
       return { label: t("fit.factor.language.label"), desc: t("fit.factor.language.desc") };
     default:
-      return { label: factor, desc: t("fit.factor.other.desc") };
+      // An unknown factor id is still shown as words, never as a code.
+      return { label: factor.replace(/_/g, " "), desc: t("fit.factor.other.desc") };
   }
 }
 
@@ -718,6 +720,16 @@ function ScorePageContent() {
       }
 
       setResult(scoringResult);
+      // Pin the run in the URL. Without this a reload re-scored from scratch:
+      // another full match, another row in the assessment history, and a
+      // clarification session that could not be told apart from a deliberate
+      // new assessment. With it, a reload reopens this run and a new one is
+      // something the candidate asks for.
+      if (!urlAttemptId && scoringResult.fitAttemptId) {
+        const pinned = new URLSearchParams(window.location.search);
+        pinned.set("fitAttemptId", scoringResult.fitAttemptId);
+        router.replace(`/interview/cv-score?${pinned.toString()}`, { scroll: false });
+      }
       if (jobData) setJobProfile(jobData);
       if (cvRecord) {
         setCvData(cvRecord);
@@ -729,7 +741,7 @@ function ScorePageContent() {
     } finally {
       setLoading(false);
     }
-  }, [candidateId, jobId, urlAttemptId]);
+  }, [candidateId, jobId, urlAttemptId, router]);
 
   const handleMatchingResult = useCallback((matchResult: MatchResult) => {
     if (!candidateId || !jobId) return;
@@ -794,15 +806,23 @@ function ScorePageContent() {
   // Practice mode: a CV far from the job confirms once before the mode chooser.
   const [entryWarningOpen, setEntryWarningOpen] = useState(false);
   const [entryConfirmed, setEntryConfirmed] = useState(false);
-  const openModeChooser = () => {
+  const needsEntryConfirmation = Boolean(entry?.needsConfirmation);
+  const openModeChooser = useCallback(() => {
     if (!canEnterRoom) return;
     setInterviewStartError(null);
-    if (entry?.needsConfirmation && !entryConfirmed) {
+    if (needsEntryConfirmation && !entryConfirmed) {
       setEntryWarningOpen(true);
       return;
     }
     setShowModeChooser(true);
-  };
+  }, [canEnterRoom, needsEntryConfirmation, entryConfirmed]);
+  const interviewIntentHandled = useRef(false);
+  const startInterviewRequested = params.get("startInterview") === "1";
+  useEffect(() => {
+    if (!startInterviewRequested || !canEnterRoom || interviewIntentHandled.current) return;
+    interviewIntentHandled.current = true;
+    openModeChooser();
+  }, [startInterviewRequested, canEnterRoom, openModeChooser]);
 
   const handleStartInterview = async (
     mode: "chat" | "voice" | "video",
@@ -897,7 +917,8 @@ function ScorePageContent() {
           </div>
 
           <WorkspacePageHeader
-            className="mb-6"
+            className="mb-6 gap-5 pb-6 sm:items-start sm:gap-8"
+            size="lg"
             title={t("fit.page.crumbReport")}
             subtitle={hasNoContext ? t("fit.page.emptyDesc") : t("uxWs.cvScore.subtitle")}
             aside={
@@ -987,9 +1008,6 @@ function ScorePageContent() {
                   <p role="status" className="basis-full text-xs font-medium text-[#B45309]">
                     {entryBlockedText ?? t("fit.page.scoreRequired")}
                   </p>
-                )}
-                {entry?.allowed && (
-                  <PracticeTierNote className="basis-full sm:max-w-xl" decision={entry} policy={entryPolicy} />
                 )}
               </>
             )}
@@ -1251,6 +1269,7 @@ function ScorePageContent() {
               requirementsMap={requirementsMap}
               candidateId={candidateId}
               jobId={jobId}
+              fitAttemptId={urlAttemptId || result?.fitAttemptId || ""}
               onMatchUpdated={handleMatchingResult}
               onChooseInterviewMode={openModeChooser}
               startingInterview={startingInterview}
@@ -1281,6 +1300,7 @@ export function ReportContent({
   cvData,
   candidateId,
   jobId,
+  fitAttemptId = "",
   onMatchUpdated,
   onChooseInterviewMode,
   startingInterview = false,
@@ -1291,6 +1311,8 @@ export function ReportContent({
   cvData?: UserCvDto | null;
   candidateId?: string;
   jobId?: string;
+  /** The matching run on screen; a new assessment asks its questions afresh. */
+  fitAttemptId?: string;
   onMatchUpdated?: (result: MatchResult) => void;
   /** Opens the interview mode chooser (same as the header button). */
   onChooseInterviewMode?: () => void;
@@ -1424,6 +1446,7 @@ export function ReportContent({
           groups={requirementGroups}
           candidateId={candidateId}
           jobId={jobId}
+          fitAttemptId={fitAttemptId}
           onMatchUpdated={onMatchUpdated}
           cvRawText={cvData?.rawText}
           cvContentType={cvData?.contentType}

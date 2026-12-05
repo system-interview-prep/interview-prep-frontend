@@ -1,12 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '@/constants';
 
-function readAccessTokenFromCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const m = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-  return m ? decodeURIComponent(m[1]) : null;
-}
-
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
@@ -19,6 +13,7 @@ function clearExpiredClientSession(): void {
   localStorage.removeItem('access_token');
   localStorage.removeItem('token');
   localStorage.removeItem('auth.googleProfile');
+  document.cookie = 'intervia_session=; Path=/; Max-Age=0; SameSite=Lax';
   document.cookie = 'access_token=; Path=/; Max-Age=0; SameSite=Lax';
   document.cookie = 'role=; Path=/; Max-Age=0; SameSite=Lax';
 }
@@ -35,8 +30,7 @@ function redirectToLoginAfterUnauthorized(): void {
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
-    const token =
-      localStorage.getItem('accessToken') ?? readAccessTokenFromCookie();
+    const token = localStorage.getItem('accessToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -88,7 +82,8 @@ export const authApi = {
       phone: phone || undefined,
     }),
   googleLogin: (token: string) =>
-    apiClient.post<AuthResponse>('/auth/google', { accessToken: token, token }),
+    // The backend asks Google to verify the token (10s limit there); never wait on it forever.
+    apiClient.post<AuthResponse>('/auth/google', { accessToken: token, token }, { timeout: 20_000 }),
 };
 
 // ── Interview API ──────────────────────────────────────────────────────────────
@@ -113,9 +108,25 @@ export type UpdateUserProfilePayload = Partial<
   Pick<UserProfile, 'name' | 'dob'>
 >;
 
+export type CandidateSettings = {
+  aiVoice: string;
+  speechRate: number;
+  autoCameraWebRTC: boolean;
+  aiTone: 'supportive' | 'standard' | 'strict';
+  notifyWeeklyReminder: boolean;
+  notifyJobMatch: boolean;
+  notifyProgressReport: boolean;
+  notifySoundFx: boolean;
+  updatedAt: string;
+};
+
 export const userApi = {
   getProfile: () =>
     apiClient.get<UserProfile>('/user/profile'),
+  getSettings: () =>
+    apiClient.get<CandidateSettings>('/users/me/settings'),
+  updateSettings: (data: Omit<CandidateSettings, 'updatedAt'>) =>
+    apiClient.put<CandidateSettings>('/users/me/settings', data),
   getCandidateVoices: () =>
     apiClient.get<{ success: boolean; data: Array<{ id: string; name: string; description?: string; gender?: string }> }>(
       '/ai/voice-lab/voices',
@@ -157,8 +168,17 @@ export type AdminOverviewData = {
     growth: string;
     status: 'optimized' | 'monitored';
   }>;
-  aiEngineStatus: string;
+  aiEngineStatus: string | null;
   updatedAt: string;
+  range?: { startDate: string; endDate: string };
+  granularity?: "hour" | "day" | "week";
+  previousPeriod?: {
+    totalCandidates: number;
+    totalSessions: number;
+    activeSessions: number;
+    completedSessions: number;
+    gradedSessions: number;
+  };
 };
 
 export type AdminSessionItem = {
@@ -245,12 +265,26 @@ export type AdminSessionPlan = {
 export const adminApi = {
   getSessionPlan: (sessionId: string) =>
     apiClient.get<{ success: boolean } & AdminSessionPlan>(`/admin/sessions/${encodeURIComponent(sessionId)}/plan`),
-  getOverview: () =>
-    apiClient.get<{ success: boolean; overview: AdminOverviewData }>('/admin/overview'),
-  getSessions: (params?: { mode?: string; search?: string; report?: string; limit?: number; offset?: number }) =>
-    apiClient.get<{ success: boolean; total: number; stats?: AdminSessionStats; sessions: AdminSessionItem[] }>('/admin/sessions', {
-      params,
-    }),
+  getOverview: (params?: {
+    start_date?: string;
+    end_date?: string;
+    job_profile_id?: string;
+    interview_mode?: "chat" | "voice" | "video";
+    signal?: AbortSignal;
+  }) => {
+    const { signal, ...query } = params ?? {};
+    return apiClient.get<{ success: boolean; overview: AdminOverviewData }>("/admin/overview", {
+      params: query,
+      signal,
+    });
+  },
+  getSessions: (params?: { mode?: string; search?: string; report?: string; start_date?: string; end_date?: string; job_profile_id?: string; limit?: number; offset?: number; signal?: AbortSignal }) => {
+    const { signal, ...query } = params ?? {};
+    return apiClient.get<{ success: boolean; total: number; stats?: AdminSessionStats; sessions: AdminSessionItem[] }>("/admin/sessions", {
+      params: query,
+      signal,
+    });
+  },
 };
 
 // ── CV Download API ───────────────────────────────────────────────────────────

@@ -55,11 +55,29 @@ describe("interviewReportApi", () => {
       redFlags: [],
       evaluatedAt: "2026-09-26T10:05:00Z",
     };
-    post.mockResolvedValueOnce({ data: mockReport });
+    post.mockResolvedValueOnce({ status: 200, data: mockReport });
 
     const res = await interviewReportApi.evaluateSession("session-123");
     expect(post).toHaveBeenCalledWith("/api/v1/interviews/sessions/session-123/evaluate");
-    expect(res.overallScore).toBe(7.2);
-    expect(res.decisionRecommendation).toBe("PASS");
+    expect(res.kind).toBe("report");
+    if (res.kind !== "report") throw new Error("expected a report");
+    expect(res.report.overallScore).toBe(7.2);
+    expect(res.report.decisionRecommendation).toBe("PASS");
+  });
+
+  it("a 202 from evaluateSession is the queued job's status, not a report", async () => {
+    const status = { status: "PENDING", permanent: false, reason: null, attempt: 0, nextRetryAt: null };
+    post.mockResolvedValueOnce({ status: 202, data: status });
+
+    const res = await interviewReportApi.evaluateSession("session-123", { inline: true });
+    expect(post).toHaveBeenCalledWith("/api/v1/interviews/sessions/session-123/evaluate?inline=1");
+    expect(res).toEqual({ kind: "status", status });
+  });
+
+  it("reads the grading status from its own endpoint", async () => {
+    get.mockResolvedValueOnce({ data: { status: "FAILED", permanent: false, reason: "transient", attempt: 2, nextRetryAt: "2026-11-28T10:00:00+00:00" } });
+    const res = await interviewReportApi.getEvaluationStatus("session-123");
+    expect(get).toHaveBeenCalledWith("/api/v1/interviews/sessions/session-123/evaluation/status");
+    expect(res.attempt).toBe(2);
   });
 });

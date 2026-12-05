@@ -144,6 +144,13 @@ NEXT_PUBLIC_SOCKET_URL=http://localhost:5000
 
 # Google OAuth Client ID (lấy từ Google Cloud Console)
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<google-client-id>
+
+# (tuỳ chọn) URL LiveKit (wss://...) để CSP cho phép kết nối phòng voice
+NEXT_PUBLIC_LIVEKIT_URL=
+
+# (tuỳ chọn, chỉ dev) email tài khoản admin demo để nút "Tài khoản demo" điền sẵn.
+# Không bao giờ có mật khẩu trong bundle; để trống thì nút không hiện.
+NEXT_PUBLIC_DEMO_ADMIN_EMAIL=
 `
 
 ---

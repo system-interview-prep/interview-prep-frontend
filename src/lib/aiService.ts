@@ -228,34 +228,16 @@ export type CvScoringResponse = {
   matchResult?: MatchResult;
 };
 
-// Keep legacy fetch calls on the same effective caller identity as apiClient:
-// prefer the canonical localStorage accessToken, then fall back to the cookie.
-export function resolveInterviewAccessToken(
-  storedToken: string | null,
-  cookie: string,
-): string | null {
-  if (storedToken) return storedToken;
-
-  const value = `; ${cookie}`;
-  const parts = value.split("; access_token=");
-  if (parts.length !== 2) return null;
-
-  const token = parts.pop()?.split(";").shift();
-  if (!token) return null;
-  try {
-    return decodeURIComponent(token);
-  } catch {
-    return null;
-  }
+// Keep legacy fetch calls on the same caller identity as apiClient: the one
+// localStorage token. The cookie never carries it (auth.service.ts).
+export function resolveInterviewAccessToken(storedToken: string | null): string | null {
+  return storedToken?.trim() ? storedToken : null;
 }
 
 function getAuthHeaders(): Record<string, string> {
   if (typeof window === "undefined") return {};
 
-  const token = resolveInterviewAccessToken(
-    localStorage.getItem("accessToken"),
-    document.cookie,
-  );
+  const token = resolveInterviewAccessToken(localStorage.getItem("accessToken"));
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

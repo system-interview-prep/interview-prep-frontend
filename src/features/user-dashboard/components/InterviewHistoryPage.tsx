@@ -35,6 +35,20 @@ function isFailedStart(session: InterviewRuntimeSession) {
   return session.endReason === "TECHNICAL_FAILURE";
 }
 
+/** What stands in for the score while there is none: grading in progress, failed, or nothing to grade. */
+export function gradingLabelKey(session: Pick<InterviewRuntimeSession, "evaluationStatus" | "status">): string {
+  switch (session.evaluationStatus) {
+    case "PENDING":
+      return "history.grading";
+    case "FAILED":
+      return "history.gradingFailed";
+    case "NOT_GRADABLE":
+      return "history.notGradable";
+    default:
+      return "history.noScore";
+  }
+}
+
 function bucketOf(session: InterviewRuntimeSession): Exclude<Filter, "all"> | null {
   if (isFailedStart(session)) return "failed";
   if (session.status !== "CLOSED") return "open";
@@ -381,7 +395,9 @@ export default function InterviewHistoryPage() {
                         </span>
                       </div>
                     ) : (
-                      <span className="text-xs text-[#607096]">{t("history.noScore")}</span>
+                      <span className={`text-xs ${session.evaluationStatus === "FAILED" ? "text-[#C43B3B]" : "text-[#607096]"}`}>
+                        {t(gradingLabelKey(session))}
+                      </span>
                     )}
                   </div>
                   <button

@@ -38,7 +38,7 @@ function subscribeToAuth(onChange: () => void) {
 
 function accessTokenSnapshot(): string | null {
   try {
-    return localStorage.getItem("accessToken") ?? localStorage.getItem("access_token");
+    return localStorage.getItem("accessToken");
   } catch {
     return null;
   }

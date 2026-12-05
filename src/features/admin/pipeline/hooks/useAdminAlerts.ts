@@ -100,6 +100,7 @@ export function useAdminAlerts(): {
   all: AdminAlert[];
   errorCount: number;
   warningCount: number;
+  isLoaded: boolean;
 } {
   const current = useSyncExternalStore(subscribe, () => snapshot, () => SERVER_SNAPSHOT);
   usePipelineSocket((summary) => {
@@ -112,5 +113,6 @@ export function useAdminAlerts(): {
     all,
     errorCount: visible.filter((alert) => alert.severity === "error").length,
     warningCount: visible.filter((alert) => alert.severity === "warning").length,
+    isLoaded: current.data !== null,
   };
 }

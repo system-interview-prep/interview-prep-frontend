@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adminHomePath, canOpenAdminPath, primaryAdminRole } from "@features/admin/access";
 import { actionPermission, actionVisible } from "@features/admin/components/AdminQuestionDetailClient";
 import { bankAbilities, viewParams } from "@features/admin/components/AdminQuestionBankClient";
-import type { QuestionDetail } from "@features/admin/services/questionBank.service";
+import { canEditBankContent, type QuestionDetail } from "@features/admin/services/questionBank.service";
 
 describe("admin access by role", () => {
   it("lets ADMIN everywhere and the question author only to their pages", () => {
@@ -10,7 +10,8 @@ describe("admin access by role", () => {
     expect(canOpenAdminPath("/admin/users", ["QUESTION_AUTHOR"])).toBe(false);
     expect(canOpenAdminPath("/admin/question-bank/abc", ["QUESTION_AUTHOR"])).toBe(true);
     expect(canOpenAdminPath("/admin/rubrics", ["QUESTION_AUTHOR"])).toBe(true);
-    expect(canOpenAdminPath("/admin/question-quality", ["QUESTION_AUTHOR"])).toBe(false);
+    expect(canOpenAdminPath("/admin/taxonomy", ["QUESTION_AUTHOR"])).toBe(true);
+    expect(canOpenAdminPath("/admin/question-quality", ["QUESTION_AUTHOR"])).toBe(true);
     // The interview expert configures the interview blueprint (stage policy).
     expect(canOpenAdminPath("/admin/interview-blueprints/v1", ["QUESTION_AUTHOR"])).toBe(true);
     // Reviewer and bank admin were folded into ADMIN (28/10): they open nothing.
@@ -51,6 +52,16 @@ describe("question actions", () => {
     expect(actionPermission(detail("APPROVED"), "revise").allowed).toBe(true);
     expect(actionPermission(detail("APPROVED"), "review").allowed).toBe(false);
   });
+
+  it("offers verification only when the backend says nobody reviewed the version", () => {
+    const seeded = detail("APPROVED", { verify: { allowed: true, reason: null } } as QuestionDetail["actions"]);
+    expect(actionPermission(seeded, "verify").allowed).toBe(true);
+    // An older backend cannot tell, and a reviewed version needs no button.
+    const unknown = actionPermission(detail("APPROVED"), "verify");
+    expect(unknown.allowed).toBe(false);
+    expect(actionVisible(unknown)).toBe(false);
+    expect(actionVisible({ allowed: false, reason: "own_question" })).toBe(true);
+  });
 });
 
 describe("question list views", () => {
@@ -58,13 +69,26 @@ describe("question list views", () => {
     expect(viewParams("all")).toEqual({});
     expect(viewParams("ai")).toEqual({ source: "ai" });
     expect(viewParams("review")).toEqual({ mine: "review" });
+    // The verification queue lists what candidates meet most first.
+    expect(viewParams("initial")).toEqual({ trust: "initial", sort: "asked" });
   });
 
-  it("offers adding and importing only to roles that can", () => {
+  it("offers adding and importing to the interview expert only (an admin account reads)", () => {
     expect(bankAbilities(["QUESTION_REVIEWER"])).toEqual({ add: false, import: false });
     expect(bankAbilities(["QUESTION_BANK_ADMIN"])).toEqual({ add: false, import: false });
     expect(bankAbilities(["QUESTION_AUTHOR"])).toEqual({ add: true, import: true });
-    expect(bankAbilities(["ADMIN"])).toEqual({ add: true, import: true });
+    expect(bankAbilities(["ADMIN"])).toEqual({ add: false, import: false });
+    // An account holding both roles is an admin account: content work needs a separate expert account.
+    expect(bankAbilities(["ADMIN", "QUESTION_AUTHOR"])).toEqual({ add: false, import: false });
+    expect(canEditBankContent(["QUESTION_AUTHOR"])).toBe(true);
+    expect(canEditBankContent(["ADMIN"])).toBe(false);
+    expect(canEditBankContent(["ADMIN", "QUESTION_AUTHOR"])).toBe(false);
+    expect(canEditBankContent(null)).toBe(false);
+  });
+
+  it("hides a content button from an admin instead of showing it locked", () => {
+    expect(actionVisible({ allowed: false, reason: "admin_read_only" })).toBe(false);
+    expect(actionVisible({ allowed: false, reason: "retired" })).toBe(false);
   });
 });
 

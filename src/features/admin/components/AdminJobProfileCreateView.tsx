@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
+import { sanitizeHtml } from "@features/admin/utils/sanitizeHtml";
 import MDEditor from "@uiw/react-md-editor";
 import { taxonomyApi, type TaxonomyConcept } from "@features/admin/services/taxonomy.service";
 import {
@@ -1141,7 +1142,9 @@ export default function AdminJobProfileCreateView() {
       return (
         <div
           className="prose prose-invert max-w-none rounded-xl border border-outline-variant/20 bg-surface p-4"
-          dangerouslySetInnerHTML={{ __html: v }}
+          // The description comes back from the parsing worker (LLM over an
+          // uploaded file): untrusted HTML, so it is sanitized before it renders.
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(v) }}
         />
       );
     }

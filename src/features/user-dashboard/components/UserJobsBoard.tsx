@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Filter, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import WorkspacePageHeader from "@features/resume/components/WorkspacePageHeader";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
@@ -11,6 +12,7 @@ import {
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { useAuthProfile } from "@features/auth/hooks/useAuthProfile";
 import { JobInterviewCvModal } from "@features/user-dashboard/components/JobInterviewCvModal";
+import CandidateJobDescriptions from "./CandidateJobDescriptions";
 import { useSavedJobs } from "@features/user-dashboard/hooks/useSavedJobs";
 import { useFitHistory } from "@features/matching/utils/fitHistory";
 import {
@@ -34,7 +36,7 @@ function isActiveProfile(profile: JobProfile): boolean {
 }
 
 export default function UserJobsBoard() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { profile } = useAuthProfile();
   const [profiles, setProfiles] = useState<JobProfile[]>([]);
   /** Snapshot stack for previous pages to support exact back navigation. */
@@ -48,6 +50,8 @@ export default function UserJobsBoard() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 400);
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [categories, setCategories] = useState<Map<string, string>>(new Map());
   const [cvModalJob, setCvModalJob] = useState<JobProfile | null>(null);
 
   // Saved jobs: shared with the overview page.
@@ -56,7 +60,14 @@ export default function UserJobsBoard() {
 
   // Client-side quick filter
   const [workplaceFilter, setWorkplaceFilter] = useState<"all" | WorkplaceType>("all");
-  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const searchParams = useSearchParams();
+  const showSavedOnly = searchParams.get("view") === "my";
+  const setShowSavedOnly = (show: boolean) => {
+    const url = new URL(window.location.href);
+    if (show) url.searchParams.set("view", "my");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+  };
 
   /** The page the last load tried to show, so "Thử lại" retries that page. */
   const attemptedStartRef = useRef<PageStart>({ cursor: undefined, bufferedActive: [] });
@@ -82,6 +93,7 @@ export default function UserJobsBoard() {
             limit: PAGE_SIZE,
             cursor,
             q: debouncedSearch.trim() || undefined,
+            taxonomyConceptId: categoryFilter || undefined,
             order: "desc",
           });
 
@@ -98,6 +110,14 @@ export default function UserJobsBoard() {
         }
 
         setProfiles(collected);
+        setCategories((current) => {
+          const next = new Map(current);
+          for (const item of collected) {
+            const taxonomy = item.primaryTaxonomy;
+            if (taxonomy?.conceptId && taxonomy.label) next.set(taxonomy.conceptId, taxonomy.label);
+          }
+          return next;
+        });
         setCurrentPageStart(start);
         if (bufferedActive.length > 0 || cursor) {
           setNextPageStart({ cursor, bufferedActive });
@@ -115,7 +135,7 @@ export default function UserJobsBoard() {
         setLoading(false);
       }
     },
-    [debouncedSearch, t]
+    [categoryFilter, debouncedSearch, t]
   );
 
   useEffect(() => {
@@ -161,9 +181,22 @@ export default function UserJobsBoard() {
 
   const handleClearFilters = () => {
     setSearch("");
+    setCategoryFilter("");
     setWorkplaceFilter("all");
     setShowSavedOnly(false);
   };
+
+  const emptyState = clientFilterActive && profiles.length > 0 ? (
+    <JobCardEmptyState
+      title={t("fixApp.jobs.emptyOnPage")}
+      description={t("fixApp.jobs.emptyOnPageDesc")}
+      onClearFilters={handleClearFilters}
+    />
+  ) : (
+    <JobCardEmptyState
+      onClearFilters={search || categoryFilter || clientFilterActive ? handleClearFilters : undefined}
+    />
+  );
 
   return (
     <div className="min-w-0 space-y-6 sm:space-y-8">
@@ -174,9 +207,9 @@ export default function UserJobsBoard() {
 
 
       {/* Search & Quick Filters Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE4F3] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="grid gap-3 rounded-2xl border border-[#DCE4F3] bg-white p-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center xl:grid-cols-[minmax(12rem,1fr)_minmax(10rem,17rem)_auto]">
         {/* Search input */}
-        <div className="relative min-w-0 flex-1 sm:min-w-[min(100%,320px)]">
+        <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-[#607096]" aria-hidden="true" />
           <input
             type="search"
@@ -188,8 +221,24 @@ export default function UserJobsBoard() {
           />
         </div>
 
+        {/* Category filter backed by the active taxonomy concept ID. */}
+        <div className="relative min-w-0">
+          <Filter className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#607096]" aria-hidden="true" />
+          <select
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            aria-label={t("userDash.jobProfiles.categoryFilter")}
+            className="h-10 w-full appearance-none rounded-xl border border-[#DCE4F3] bg-[#F8FAFC] py-2 pl-10 pr-8 text-sm font-medium text-[#14244B] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#204195]"
+          >
+            <option value="">{t("userDash.jobProfiles.allCategories")}</option>
+            {[...categories.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, label]) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
+          </select>
+        </div>
+
         {/* Quick filter pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:col-span-2 xl:col-span-1">
           <button
             type="button"
             onClick={() => {
@@ -240,7 +289,7 @@ export default function UserJobsBoard() {
 
           <button
             type="button"
-            onClick={() => setShowSavedOnly((s) => !s)}
+            onClick={() => setShowSavedOnly(!showSavedOnly)}
             aria-pressed={showSavedOnly}
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors ${
               showSavedOnly
@@ -248,15 +297,14 @@ export default function UserJobsBoard() {
                 : "bg-[#F8FAFC] text-[#607096] hover:bg-[#F0F4FC] hover:text-[#14244B]"
             }`}
           >
-            <span>{t("jobs.card.saved")}</span>
-            {savedJobIds.size > 0 && (
-              <span className={`rounded-full px-1.5 text-[11px] ${showSavedOnly ? "bg-white/20 text-white" : "bg-[#F0F4FC] text-[#204195]"}`}>
-                {savedJobIds.size}
-              </span>
-            )}
+            <span>{lang === "vi" ? "Việc làm của tôi" : "My jobs"}</span>
           </button>
         </div>
       </div>
+
+      {showSavedOnly && (
+        <CandidateJobDescriptions emptyState={!loading && !error && visibleProfiles.length === 0 ? emptyState : null} />
+      )}
 
       {/* Loading State: Grid of modern Skeletons */}
       {loading ? (
@@ -282,18 +330,7 @@ export default function UserJobsBoard() {
       ) : (
         <>
           {visibleProfiles.length === 0 ? (
-            clientFilterActive && profiles.length > 0 ? (
-              /* The filter only looked at this page: say so, and keep paging available */
-              <JobCardEmptyState
-                title={t("fixApp.jobs.emptyOnPage")}
-                description={t("fixApp.jobs.emptyOnPageDesc")}
-                onClearFilters={handleClearFilters}
-              />
-            ) : (
-              <JobCardEmptyState
-                onClearFilters={search || clientFilterActive ? handleClearFilters : undefined}
-              />
-            )
+            showSavedOnly ? null : emptyState
           ) : (
             /* Job Cards Grid */
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
