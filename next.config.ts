@@ -39,6 +39,9 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Self-contained server for the Docker image (.next/standalone/server.js).
+  // `pnpm dev` is unaffected; `pnpm start` still works locally.
+  output: "standalone",
   reactCompiler: true,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
