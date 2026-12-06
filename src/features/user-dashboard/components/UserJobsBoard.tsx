@@ -5,6 +5,7 @@ import { Filter, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import WorkspacePageHeader from "@features/resume/components/WorkspacePageHeader";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useSessionSnapshot } from "@/hooks/useSessionSnapshot";
 import {
   jobProfileApi,
   type JobProfile,
@@ -15,6 +16,8 @@ import { JobInterviewCvModal } from "@features/user-dashboard/components/JobInte
 import CandidateJobDescriptions from "./CandidateJobDescriptions";
 import { useSavedJobs } from "@features/user-dashboard/hooks/useSavedJobs";
 import { useFitHistory } from "@features/matching/utils/fitHistory";
+import { CursorPagination } from "@components/shared/CursorPagination";
+import { withReturnTo } from "@/utils/listReturnNavigation";
 import {
   JobCard,
   JobCardSkeleton,
@@ -29,6 +32,16 @@ const PAGE_SIZE = 12;
 type PageStart = {
   cursor: string | undefined;
   bufferedActive: JobProfile[];
+};
+
+type JobsBoardSnapshot = {
+  profiles: JobProfile[];
+  pageBackStack: PageStart[];
+  currentPageStart: PageStart;
+  nextPageStart: PageStart | null;
+  search: string;
+  categoryFilter: string;
+  workplaceFilter: "all" | WorkplaceType;
 };
 
 function isActiveProfile(profile: JobProfile): boolean {
@@ -46,6 +59,7 @@ export default function UserJobsBoard() {
     bufferedActive: [],
   });
   const [nextPageStart, setNextPageStart] = useState<PageStart | null>(null);
+  const nextPageStartRef = useRef<PageStart | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -61,12 +75,34 @@ export default function UserJobsBoard() {
   // Client-side quick filter
   const [workplaceFilter, setWorkplaceFilter] = useState<"all" | WorkplaceType>("all");
   const searchParams = useSearchParams();
+  const { save: saveListSnapshot, load: loadListSnapshot } = useSessionSnapshot<JobsBoardSnapshot>("candidate-jobs-list-position");
+  const restoreRequested = useRef(searchParams.get("restoreJobs") === "1");
+  const restoreFilterRef = useRef<{ search: string; categoryFilter: string } | null>(null);
+  const restorePendingRef = useRef(false);
+  const [restoreReady, setRestoreReady] = useState(false);
   const showSavedOnly = searchParams.get("view") === "my";
   const setShowSavedOnly = (show: boolean) => {
     const url = new URL(window.location.href);
     if (show) url.searchParams.set("view", "my");
     else url.searchParams.delete("view");
     window.history.replaceState(null, "", url);
+  };
+
+  const listReturnParams = new URLSearchParams(searchParams.toString());
+  listReturnParams.set("restoreJobs", "1");
+  const listReturnHref = `/dashboard/jobs?${listReturnParams.toString()}`;
+
+  const prepareDetailReturn = () => {
+    saveListSnapshot({
+      profiles,
+      pageBackStack,
+      currentPageStart,
+      nextPageStart: nextPageStartRef.current,
+      search,
+      categoryFilter,
+      workplaceFilter,
+    });
+    window.history.replaceState(window.history.state, "", listReturnHref);
   };
 
   /** The page the last load tried to show, so "Thử lại" retries that page. */
@@ -120,8 +156,11 @@ export default function UserJobsBoard() {
         });
         setCurrentPageStart(start);
         if (bufferedActive.length > 0 || cursor) {
-          setNextPageStart({ cursor, bufferedActive });
+          const nextStart = { cursor, bufferedActive };
+          nextPageStartRef.current = nextStart;
+          setNextPageStart(nextStart);
         } else {
+          nextPageStartRef.current = null;
           setNextPageStart(null);
         }
         return true;
@@ -129,6 +168,7 @@ export default function UserJobsBoard() {
         // Never show raw server/Axios text; the retry button below reloads this page.
         setError(t("fixApp.jobs.loadError"));
         setProfiles([]);
+        nextPageStartRef.current = null;
         setNextPageStart(null);
         return false;
       } finally {
@@ -139,9 +179,50 @@ export default function UserJobsBoard() {
   );
 
   useEffect(() => {
+    if (restoreRequested.current) {
+      const snapshot = loadListSnapshot();
+      if (snapshot && Array.isArray(snapshot.profiles) && Array.isArray(snapshot.pageBackStack)) {
+        setProfiles(snapshot.profiles);
+        setCategories((current) => {
+          const next = new Map(current);
+          for (const item of snapshot.profiles) {
+            if (item.primaryTaxonomy?.conceptId && item.primaryTaxonomy.label) {
+              next.set(item.primaryTaxonomy.conceptId, item.primaryTaxonomy.label);
+            }
+          }
+          return next;
+        });
+        setPageBackStack(snapshot.pageBackStack);
+        setCurrentPageStart(snapshot.currentPageStart);
+        setNextPageStart(snapshot.nextPageStart);
+        nextPageStartRef.current = snapshot.nextPageStart;
+        setSearch(snapshot.search);
+        setCategoryFilter(snapshot.categoryFilter);
+        setWorkplaceFilter(snapshot.workplaceFilter);
+        setLoading(false);
+        restoreFilterRef.current = { search: snapshot.search, categoryFilter: snapshot.categoryFilter };
+        restorePendingRef.current = true;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete("restoreJobs");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      restoreRequested.current = false;
+    }
+    setRestoreReady(true);
+  }, [loadListSnapshot]);
+
+  useEffect(() => {
+    if (!restoreReady) return;
+    if (restorePendingRef.current && restoreFilterRef.current) {
+      const restoredFilter = restoreFilterRef.current;
+      if (debouncedSearch.trim() !== restoredFilter.search.trim() || categoryFilter !== restoredFilter.categoryFilter) return;
+      restorePendingRef.current = false;
+      restoreFilterRef.current = null;
+      return;
+    }
     setPageBackStack([]);
     void loadPage({ cursor: undefined, bufferedActive: [] });
-  }, [loadPage]);
+  }, [categoryFilter, debouncedSearch, loadPage, restoreReady]);
 
   const handleNextPage = () => {
     if (!nextPageStart || loading) return;
@@ -157,6 +238,43 @@ export default function UserJobsBoard() {
     void loadPage(prevStart).then((ok) => {
       if (ok) setPageBackStack((s) => s.slice(0, -1));
     });
+  };
+
+  const currentPage = pageBackStack.length + 1;
+  const handleFirstPage = () => {
+    if (currentPage === 1 || loading) return;
+    void loadPage({ cursor: undefined, bufferedActive: [] }).then((ok) => {
+      if (ok) setPageBackStack([]);
+    });
+  };
+  const handlePageChange = (targetPage: number) => {
+    if (loading || targetPage < 1 || targetPage === currentPage) return;
+    if (targetPage === currentPage + 1) {
+      handleNextPage();
+      return;
+    }
+    if (targetPage < currentPage) {
+      const start = pageBackStack[targetPage - 1];
+      if (!start) return;
+      void loadPage(start).then((ok) => {
+        if (ok) setPageBackStack((stack) => stack.slice(0, targetPage - 1));
+      });
+    }
+  };
+  const handleLastPage = async () => {
+    if (loading || !nextPageStartRef.current) return;
+    const traversedStarts: PageStart[] = [];
+    let nextStart = nextPageStartRef.current;
+    while (nextStart) {
+      traversedStarts.push(nextStart);
+      const ok = await loadPage(nextStart);
+      if (!ok) {
+        traversedStarts.pop();
+        break;
+      }
+      nextStart = nextPageStartRef.current;
+    }
+    setPageBackStack((stack) => [...stack, ...traversedStarts]);
   };
 
   // Filter profiles on client by workplaceType or saved status if selected
@@ -342,6 +460,8 @@ export default function UserJobsBoard() {
                     job={cardData}
                     onToggleSave={handleToggleSave}
                     onInterview={() => setCvModalJob(p)}
+                    href={withReturnTo(`/dashboard/jobs/${encodeURIComponent(p.id)}`, listReturnHref)}
+                    onClick={prepareDetailReturn}
                   />
                 );
               })}
@@ -350,26 +470,16 @@ export default function UserJobsBoard() {
 
           {/* Pagination Controls */}
           {visibleProfiles.length > 0 || (clientFilterActive && hasOtherPages) ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-              <button
-                type="button"
-                onClick={handlePrevPage}
-                disabled={loading || pageBackStack.length === 0}
-                className="inline-flex h-10 min-w-[6.5rem] items-center justify-center gap-1.5 rounded-xl bg-white px-5 text-sm font-semibold text-[#14244B] border border-[#DCE4F3] transition-colors hover:bg-[#F0F4FC] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <span aria-hidden="true">←</span>
-                {t("userDash.jobProfiles.pagePrev")}
-              </button>
-              <button
-                type="button"
-                onClick={handleNextPage}
-                disabled={loading || !nextPageStart}
-                className="inline-flex h-10 min-w-[6.5rem] items-center justify-center gap-1.5 rounded-xl bg-[#204195] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#183275] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {t("userDash.jobProfiles.pageNext")}
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
+            <CursorPagination
+              page={currentPage}
+              hasNextPage={Boolean(nextPageStart)}
+              loading={loading}
+              onFirst={handleFirstPage}
+              onPrevious={handlePrevPage}
+              onNext={handleNextPage}
+              onLast={() => void handleLastPage()}
+              onPageChange={handlePageChange}
+            />
           ) : null}
         </>
       )}

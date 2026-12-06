@@ -18,6 +18,7 @@ import AdminRowAction from "./primitives/AdminRowAction";
 import AdminJobCard from "./AdminJobCard";
 import { Pagination } from "@components/shared/Pagination";
 import AdminPageHeader from "./primitives/AdminPageHeader";
+import { jobDescriptionDetailHref, jobDescriptionListHref } from "@features/admin/utils/jobDescriptionNavigation";
 
 import { Plus, Search, Briefcase, Edit, Trash2, Terminal, Palette, Layers, BarChart2, Sliders, Megaphone, FileText } from "lucide-react";
 
@@ -514,7 +515,13 @@ export default function AdminJobProfilesPanel() {
       {!loading && displayItems.length > 0 && viewMode === "grid" && (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {displayItems.map((entry) => entry.kind === "profile" ? (
-            <AdminJobCard key={`profile-${entry.id}`} profile={entry.profile} onEdit={handleEdit} onDelete={handleDelete} />
+            <AdminJobCard
+              key={`profile-${entry.id}`}
+              profile={entry.profile}
+              detailHref={jobDescriptionDetailHref(entry.id, currentPage)}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+            />
           ) : (
             <article key={`upload-${entry.id}`} className="flex h-full min-w-0 flex-col justify-between rounded-2xl border border-[#DCE4F3] bg-white p-5 shadow-2xs">
               <div className="flex min-w-0 items-start gap-3">
@@ -562,7 +569,7 @@ export default function AdminJobProfilesPanel() {
                 <tr key={`profile-${entry.id}`} className="transition-colors hover:bg-[#F8FAFC]">
                   <td className="max-w-xs px-5 py-3.5 font-semibold text-[#14244B]">
                     <Link
-                      href={`/admin/job-descriptions/${entry.id}`}
+                      href={jobDescriptionDetailHref(entry.id, currentPage)}
                       className="line-clamp-2 break-words hover:text-[#204195] hover:underline"
                       title={entry.title}
                     >
@@ -637,7 +644,7 @@ export default function AdminJobProfilesPanel() {
       )}
 
       {!loading && total > 0 && (
-        <Pagination page={currentPage} pageSize={pageSize} total={total} onPageChange={goToPage} />
+        <Pagination page={currentPage} pageSize={pageSize} total={total} onPageChange={goToPage} showBoundaryControls />
       )}
 
       <ConfirmDialog

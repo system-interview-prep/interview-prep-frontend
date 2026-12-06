@@ -18,6 +18,8 @@ import InterviewReportView, { type ReflectionState } from "@/features/interview/
 import { canGradeNow, nextStep, pollDelayMs, type EvaluationStatus } from "@/features/interview/reportPolling";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
+import { systemFeedbackApi } from "@/lib/apiClient";
+import { SystemFeedbackDialog, type FeedbackContext } from "@features/user-dashboard/components/SystemFeedbackDialog";
 
 type PageState =
   | { kind: "loading" }
@@ -60,6 +62,8 @@ export default function InterviewResultsPage() {
   const [session, setSession] = useState<InterviewRuntimeSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [reflection, setReflection] = useState<ReflectionState | null>(null);
+  const [feedbackContexts, setFeedbackContexts] = useState<FeedbackContext[]>([]);
+  const feedbackPromptRequested = useRef(false);
   // Whether this page already asked for grading: a status of NONE after that
   // is not a reason to ask again in a loop.
   const requestedRef = useRef(false);
@@ -298,6 +302,32 @@ export default function InterviewResultsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (state.kind !== "ready" || !report || feedbackPromptRequested.current) return;
+    feedbackPromptRequested.current = true;
+    const matchingRunId = typeof window !== "undefined"
+      ? window.sessionStorage.getItem(`systemFeedback:matching:${sessionId}`) ?? undefined
+      : undefined;
+    void systemFeedbackApi.interviewCompletePrompt(sessionId, matchingRunId)
+      .then(({ data }) => {
+        if (!data.shouldPrompt) return;
+        const next: FeedbackContext[] = [{
+          contextType: "interview",
+          contextId: sessionId,
+          title: t("systemFeedback.interviewHeading"),
+        }];
+        if (data.includeMatching && matchingRunId) {
+          next.unshift({
+            contextType: "matching",
+            contextId: matchingRunId,
+            title: t("systemFeedback.matchingHeading"),
+          });
+        }
+        setFeedbackContexts(next);
+      })
+      .catch(() => undefined);
+  }, [report, sessionId, state.kind, t]);
+
   const saveReflection = useCallback(
     async (next: { selfRatings: Record<string, number>; takeaway: string | null }) => {
       try {
@@ -469,6 +499,16 @@ export default function InterviewResultsPage() {
           />
         ) : null}
       </main>
+      <SystemFeedbackDialog
+        open={feedbackContexts.length > 0}
+        contexts={feedbackContexts}
+        onClose={() => {
+          setFeedbackContexts([]);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.removeItem(`systemFeedback:matching:${sessionId}`);
+          }
+        }}
+      />
     </div>
   );
 }

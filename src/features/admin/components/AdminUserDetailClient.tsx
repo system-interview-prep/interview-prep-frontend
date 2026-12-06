@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { FileText, GitCompareArrows, MessageSquare, Trophy } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { formatUserRole } from "@/i18n/roles";
@@ -14,6 +15,7 @@ import { Chip, Muted, TableShell, Th, type ChipTone } from "@features/admin/pipe
 import { fill, tr } from "@features/admin/pipeline/utils/pipelineFormat";
 import { adminOpsService, type UserActivitySession } from "@features/admin/services/adminOps.service";
 import BatchGradeButton from "@features/admin/pipeline/components/BatchGradeButton";
+import { safeAdminReturnTo } from "@features/admin/utils/feedbackPagination";
 
 function dateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -41,6 +43,11 @@ export function sessionState(session: UserActivitySession): { key: string; tone:
 /** One account in the product: CVs, interviews with scores, matching runs, reported real interviews. */
 export default function AdminUserDetailClient({ userId }: { userId: string }) {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const usersBackHref = safeAdminReturnTo(searchParams.get("returnTo"), "/admin/users");
+  const usersBackLabel = usersBackHref.startsWith("/admin/feedback")
+    ? t("admin.sidebar.feedback")
+    : t("admin.sidebar.users");
   const { state, refresh } = usePolledResource(() => adminOpsService.userActivity(userId), () => null, [userId]);
 
   const header = (title: string, description: string) => (
@@ -49,7 +56,7 @@ export default function AdminUserDetailClient({ userId }: { userId: string }) {
       description={description}
       breadcrumbs={[
         { label: t("fixAdmin.detail.breadcrumbAdmin"), href: "/admin/dashboard" },
-        { label: t("admin.sidebar.users"), href: "/admin/users" },
+        { label: usersBackLabel, href: usersBackHref },
         { label: title },
       ]}
       primaryAction={

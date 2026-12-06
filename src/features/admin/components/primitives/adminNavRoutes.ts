@@ -24,6 +24,7 @@ export const ADMIN_NAV_ROUTES = new Set([
   "/admin/evaluation",
   "/admin/audit-logs",
   "/admin/settings",
+  "/admin/feedback",
   "/admin/help",
   "/admin/profile",
 ]);

@@ -14,6 +14,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MessageSquarePlus,
   MessagesSquare,
   Settings,
   Sparkles,
@@ -30,6 +31,7 @@ import { useAuthProfile } from "@features/auth/hooks/useAuthProfile";
 import { useDialogA11y } from "@components/shared/useDialogA11y";
 import { BrandLogo } from "@components/shared/BrandLogo";
 import { usePageTitle } from "@components/shared/usePageTitle";
+import { SystemFeedbackDialog } from "@features/user-dashboard/components/SystemFeedbackDialog";
 
 const subscribeNothing = () => () => {};
 
@@ -44,7 +46,7 @@ function initialsFromName(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-type NavItem = { href: string; label: string; active: boolean; Icon: ComponentType<{ className?: string }> };
+type NavItem = { href?: string; label: string; active: boolean; Icon: ComponentType<{ className?: string }>; action?: () => void };
 
 /**
  * Candidate workspace frame. Same layout, sizes and behaviour as the admin
@@ -59,8 +61,10 @@ export function UserDashboardShell({ children }: { children: ReactNode }) {
   const { profile } = useAuthProfile();
   const [avatarError, setAvatarError] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeLogoutModal = () => setShowLogoutModal(false);
+  const closeFeedbackModal = () => setShowFeedbackModal(false);
   const closeDrawer = () => setDrawerOpen(false);
   const logoutRef = useDialogA11y<HTMLDivElement>(showLogoutModal, closeLogoutModal);
   const drawerRef = useDialogA11y<HTMLDivElement>(drawerOpen, closeDrawer);
@@ -114,6 +118,7 @@ export function UserDashboardShell({ children }: { children: ReactNode }) {
       items: [
         { href: "/dashboard/profile", label: t("userDash.nav.profile"), active: is("/dashboard/profile"), Icon: User },
         { href: "/dashboard/settings", label: t("userDash.nav.settings"), active: is("/dashboard/settings"), Icon: Settings },
+        { label: t("systemFeedback.open"), active: false, Icon: MessageSquarePlus, action: () => setShowFeedbackModal(true) },
       ],
     },
   ];
@@ -191,10 +196,29 @@ export function UserDashboardShell({ children }: { children: ReactNode }) {
             {group.items.map((item) => {
               const active = navReady && item.active;
               return (
-                <li key={item.href}>
-                  {rail ? (
+                <li key={item.href ?? item.label}>
+                  {item.action ? rail ? (
+                    <button
+                      type="button"
+                      onClick={() => { onNavigate?.(); item.action?.(); }}
+                      title={item.label}
+                      aria-label={item.label}
+                      className="relative mx-auto flex h-9 w-9 items-center justify-center rounded-lg text-[#667085] transition-all duration-150 hover:bg-[#F2F5FC] hover:text-[#204195]"
+                    >
+                      <item.Icon className="size-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { onNavigate?.(); item.action?.(); }}
+                      className={`${navBase} w-full cursor-pointer border-0 bg-transparent text-left ${navInactive}`}
+                    >
+                      <item.Icon className="size-3.5 shrink-0" />
+                      <span className="flex-1 truncate text-xs">{item.label}</span>
+                    </button>
+                  ) : rail ? (
                     <Link
-                      href={item.href}
+                      href={item.href!}
                       onClick={onNavigate}
                       title={item.label}
                       aria-label={item.label}
@@ -207,7 +231,7 @@ export function UserDashboardShell({ children }: { children: ReactNode }) {
                     </Link>
                   ) : (
                     <Link
-                      href={item.href}
+                      href={item.href!}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={`${navBase} ${active ? navActive : navInactive}`}
@@ -379,6 +403,7 @@ export function UserDashboardShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+      <SystemFeedbackDialog open={showFeedbackModal} onClose={closeFeedbackModal} />
 
       <div className="min-h-screen bg-[#F8FAFC] font-body text-[#14244B]">
         {/* Top bar below 1024px (same as the admin console) */}

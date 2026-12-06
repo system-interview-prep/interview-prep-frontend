@@ -33,17 +33,19 @@ export function listingState(profile: JobProfile): ListingState {
  */
 export default function AdminJobCard({
   profile,
+  detailHref,
   onEdit,
   onDelete,
 }: {
   profile: JobProfile;
+  detailHref?: string;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const { t, lang } = useLanguage();
   const job = mapJobToJobCard(profile);
   const state = STATUS[listingState(profile)];
-  const href = `/admin/job-descriptions/${encodeURIComponent(profile.id)}`;
+  const href = detailHref ?? `/admin/job-descriptions/${encodeURIComponent(profile.id)}`;
   const updated = formatRelativeTime(profile.updatedAt ?? profile.createdAt ?? "", lang);
   const keywords = (profile.keywords ?? []).filter(Boolean).slice(0, 3);
 
