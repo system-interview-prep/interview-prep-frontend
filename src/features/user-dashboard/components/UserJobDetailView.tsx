@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { JobInterviewCvModal } from "@features/user-dashboard/components/JobInterviewCvModal";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -14,6 +14,7 @@ import {
   BrowserTranslationUnavailable,
   translateEnglishToVietnameseInBrowser,
 } from "@features/user-dashboard/utils/browser-translator";
+import { safeListReturnTo } from "@/utils/listReturnNavigation";
 
 export default function UserJobDetailView() {
   const params = useParams();
@@ -22,6 +23,8 @@ export default function UserJobDetailView() {
 }
 
 function UserJobDetail({ id }: { id: string }) {
+  const searchParams = useSearchParams();
+  const returnHref = safeListReturnTo(searchParams.get("returnTo"), "/dashboard/jobs", "/dashboard/jobs");
   const { t, lang } = useLanguage();
   const [profile, setProfile] = useState<JobProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -84,7 +87,7 @@ function UserJobDetail({ id }: { id: string }) {
           {error}
         </p>
         <Link
-          href="/dashboard/jobs"
+          href={returnHref}
           className="mt-5 inline-flex h-10 items-center rounded-xl bg-[#204195] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#183275]"
         >
           <span aria-hidden="true" className="mr-1.5">←</span>
@@ -137,7 +140,7 @@ function UserJobDetail({ id }: { id: string }) {
           updatedLabel ? `${t("userDash.jobProfiles.detailUpdated")}: ${updatedLabel}` : undefined
         }
         breadcrumbs={[
-          { label: t("userDash.jobProfiles.detailBack"), href: "/dashboard/jobs" },
+          { label: t("userDash.jobProfiles.detailBack"), href: returnHref },
           { label: profile.title },
         ]}
         primaryAction={

@@ -152,6 +152,8 @@ export const uxWorkspaceEn: Record<string, string> = {
   "pagination.prev": "Previous page",
   "pagination.next": "Next page",
   "pagination.page": "Page {n}",
+  "pagination.first": "First page",
+  "pagination.last": "Last page",
   "history.search": "Search by role",
 };
 
@@ -307,5 +309,7 @@ export const uxWorkspaceVi: Record<string, string> = {
   "pagination.prev": "Trang trước",
   "pagination.next": "Trang sau",
   "pagination.page": "Trang {n}",
+  "pagination.first": "Đầu trang",
+  "pagination.last": "Cuối trang",
   "history.search": "Tìm theo vị trí",
 };

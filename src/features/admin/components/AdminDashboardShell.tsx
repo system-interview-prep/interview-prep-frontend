@@ -157,6 +157,7 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
       evalRegression: pathname.startsWith("/admin/evaluation/regression"),
       auditLogs: pathname.startsWith("/admin/audit-logs"),
       settings: pathname.startsWith("/admin/settings"),
+      feedback: pathname.startsWith("/admin/feedback"),
       help: pathname.startsWith("/admin/help"),
       profile: pathname.startsWith("/admin/profile"),
     }),
@@ -191,6 +192,7 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
     "/admin/evaluation/regression": "admin.sidebar.evalRegression",
     "/admin/audit-logs": "admin.sidebar.auditLogs",
     "/admin/settings": "admin.sidebar.settings",
+    "/admin/feedback": "admin.sidebar.feedback",
     "/admin/help": "common.helpCenter",
     "/admin/profile": "fixAdmin.shell.profile",
   };
@@ -266,6 +268,7 @@ export default function AdminDashboardShell({ children }: { children: ReactNode 
     { href: "/admin/system", label: t("adminOps.health.title"), Icon: HeartPulse, active: isActive.systemHealth },
     { href: "/admin/audit-logs", label: t("admin.sidebar.auditLogs"), Icon: ScrollText, active: isActive.auditLogs },
     { href: "/admin/settings", label: t("admin.sidebar.settings"), Icon: Settings, active: isActive.settings },
+    { href: "/admin/feedback", label: t("admin.sidebar.feedback"), Icon: MessageSquareQuote, active: isActive.feedback },
   ];
 
 

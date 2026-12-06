@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, MessageSquarePlus } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { jobProfileApi, type JobProfile } from "@features/admin/services/jobProfile.service";
 import { useSavedJobs } from "@features/user-dashboard/hooks/useSavedJobs";
@@ -15,6 +15,7 @@ import { MoreSection } from "./ProgressOverview";
 import { ProgressV3 } from "./ProgressV3";
 import { RealInterviewsCard } from "./ReadinessCards";
 import { WeeklyStreakCard } from "./StreakCard";
+import { SystemFeedbackDialog } from "@features/user-dashboard/components/SystemFeedbackDialog";
 
 /** Unique x labels: two interviews on the same day must not share a category. */
 export function uniqueLabels(dates: string[], locale: string): string[] {
@@ -42,6 +43,7 @@ export function ProgressPage({ initialProgress = null }: { initialProgress?: Pra
   const [profiles, setProfiles] = useState<JobProfile[]>([]);
   const [runtimeSessions, setRuntimeSessions] = useState<InterviewRuntimeSession[]>([]);
   const [runtimeSessionsFailed, setRuntimeSessionsFailed] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const { savedJobIds } = useSavedJobs();
   const { targetJobId, selectTargetJob } = useTargetJob();
 
@@ -132,6 +134,15 @@ export function ProgressPage({ initialProgress = null }: { initialProgress?: Pra
         </div>
       ) : (
         <>
+          <section className="flex flex-col gap-3 rounded-2xl border border-[#DCE4F3] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-[#14244B]">{t("systemFeedback.progressHeading")}</h2>
+              <p className="mt-1 text-sm text-[#607096]">{t("systemFeedback.progressDescription")}</p>
+            </div>
+            <button type="button" onClick={() => setShowFeedback(true)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#DCE4F3] px-4 text-sm font-semibold text-[#204195] hover:bg-[#F8FAFC]">
+              <MessageSquarePlus className="size-4" />{t("systemFeedback.open")}
+            </button>
+          </section>
           {!!progress.unclassifiedConcepts?.length && (
             <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               Một số nội dung chưa được phân loại trong taxonomy nên chưa xuất hiện trong tiến độ: {progress.unclassifiedConcepts.map((item) => item.label || item.conceptId).join(", ")}.
@@ -159,6 +170,15 @@ export function ProgressPage({ initialProgress = null }: { initialProgress?: Pra
           </div>
         </>
       )}
+      <SystemFeedbackDialog
+        open={showFeedback}
+        onClose={() => setShowFeedback(false)}
+        contexts={[{
+          contextType: "practice_progress",
+          contextId: `progress-${new Date().toISOString().slice(0, 7)}`,
+          title: t("systemFeedback.progressHeading"),
+        }]}
+      />
     </div>
   );
 }

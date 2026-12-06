@@ -3,15 +3,19 @@
 import axios from "axios";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Edit } from "lucide-react";
 import { jobProfileApi, type JobProfile } from "@features/admin/services/jobProfile.service";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import AdminPageHeader from "./primitives/AdminPageHeader";
 import JobDescriptionStructuredView from "./job-description/JobDescriptionStructuredView";
+import { jobDescriptionListHref } from "@features/admin/utils/jobDescriptionNavigation";
+import { safeAdminReturnTo } from "@features/admin/utils/feedbackPagination";
 
 export default function AdminJobProfileDetailView() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const listHref = safeAdminReturnTo(searchParams.get("returnTo"), jobDescriptionListHref(searchParams.get("fromPage")));
   const { t, lang } = useLanguage();
   const id = typeof params.id === "string" ? params.id : "";
 
@@ -61,7 +65,7 @@ export default function AdminJobProfileDetailView() {
           {error}
         </div>
         <Link
-          href="/admin/job-descriptions"
+          href={listHref}
           className="inline-flex items-center gap-2 text-sm text-[#204195] hover:underline"
         >
           <ArrowLeft className="size-4" />
@@ -104,7 +108,7 @@ export default function AdminJobProfileDetailView() {
         }
         breadcrumbs={[
           { label: t("adminUiJd.breadcrumb.admin"), href: "/admin/dashboard" },
-          { label: t("adminUiJd.list.title"), href: "/admin/job-descriptions" },
+          { label: listHref.startsWith("/admin/feedback") ? t("admin.sidebar.feedback") : t("adminUiJd.list.title"), href: listHref },
           { label: t("adminUiJd.detail.crumb") },
         ]}
         statusBadge={
