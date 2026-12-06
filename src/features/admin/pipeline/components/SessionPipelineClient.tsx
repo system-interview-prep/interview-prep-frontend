@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ExternalLink, RefreshCw, ShieldAlert } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import AdminPageHeader from "@features/admin/components/primitives/AdminPageHeader";
@@ -23,6 +24,7 @@ import SessionLangfuseSection from "./SessionLangfuseSection";
 import PipelineGrading from "./PipelineGrading";
 import PipelineEvents from "./PipelineEvents";
 import { AiCallTable, AiPurposeTable, AiSummaryFacts } from "./AiCallTables";
+import { safeAdminReturnTo } from "@features/admin/utils/feedbackPagination";
 
 type Tab = "overview" | "turns" | "grading" | "ai" | "events" | "plan";
 const TABS: Tab[] = ["overview", "turns", "grading", "ai", "events", "plan"];
@@ -44,6 +46,11 @@ const TAB_OF_STAGE: Record<StageKey, Tab> = {
  */
 export default function SessionPipelineClient({ sessionId }: { sessionId: string }) {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const interviewsBackHref = safeAdminReturnTo(searchParams.get("returnTo"), "/admin/interviews");
+  const interviewsBackLabel = interviewsBackHref.startsWith("/admin/feedback")
+    ? t("admin.sidebar.feedback")
+    : t("admin.sidebar.interviews");
   const [tab, setTab] = useState<Tab>("overview");
   const [tabChosen, setTabChosen] = useState(false);
   // A pushed notice refetches the journey (debounced: one burst, one request).
@@ -97,7 +104,7 @@ export default function SessionPipelineClient({ sessionId }: { sessionId: string
       }
       breadcrumbs={[
         { label: t("fixAdmin.detail.breadcrumbAdmin"), href: "/admin/dashboard" },
-        { label: t("admin.sidebar.interviews"), href: "/admin/interviews" },
+        { label: interviewsBackLabel, href: interviewsBackHref },
         { label: sessionId.slice(0, 8) },
       ]}
       statusBadge={
@@ -156,7 +163,7 @@ export default function SessionPipelineClient({ sessionId }: { sessionId: string
             onRetry={() => void refresh()}
           />
         )}
-        <Link href="/admin/interviews" className="text-sm font-semibold text-[#204195] hover:underline">
+        <Link href={interviewsBackHref} className="text-sm font-semibold text-[#204195] hover:underline">
           {t("aiPipeline.back")}
         </Link>
       </div>
@@ -269,7 +276,7 @@ export default function SessionPipelineClient({ sessionId }: { sessionId: string
         {activeTab === "plan" ? <AdminSessionPlanClient sessionId={sessionId} embedded /> : null}
       </div>
 
-      <Link href="/admin/interviews" className="inline-block text-sm font-semibold text-[#204195] hover:underline">
+      <Link href={interviewsBackHref} className="inline-block text-sm font-semibold text-[#204195] hover:underline">
         {t("aiPipeline.back")}
       </Link>
     </div>

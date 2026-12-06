@@ -39,6 +39,8 @@ import { entryBlockMessageKey, evaluateEntry } from "@features/interview/utils/e
 import { EntryWarningDialog } from "@features/interview/components/EntryWarningDialog";
 import { asFocusArea } from "@features/interview/services/interviewRuntime.service";
 import { loadCandidateJobFitAttempt } from "@features/matching/utils/fitHistory";
+import { systemFeedbackApi } from "@/lib/apiClient";
+import { SystemFeedbackDialog } from "@features/user-dashboard/components/SystemFeedbackDialog";
 
 /* ── Helper Resolvers ── */
 
@@ -560,6 +562,8 @@ function ScorePageContent() {
   const [showModeChooser, setShowModeChooser] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [historicalReanalyzed, setHistoricalReanalyzed] = useState(false);
+  const [showMatchingFeedback, setShowMatchingFeedback] = useState(false);
+  const [leavingMatching, setLeavingMatching] = useState(false);
 
   // Sync / Auto-recover context if URL params are missing
   useEffect(() => {
@@ -857,6 +861,13 @@ function ScorePageContent() {
         reaskQuestionVersionId,
         blueprintId: typeChoice ? interviewTypes.selectedId ?? undefined : undefined,
       });
+      const matchingRunId = !historicalReanalyzed
+        ? (urlAttemptId || result?.fitAttemptId)
+        : result?.fitAttemptId;
+      if (matchingRunId && typeof window !== "undefined") {
+        const sessionId = new URL(targetUrl, window.location.origin).pathname.split("/").filter(Boolean).at(-1);
+        if (sessionId) window.sessionStorage.setItem(`systemFeedback:matching:${sessionId}`, matchingRunId);
+      }
       setStartStage(2);
       router.push(targetUrl);
     } catch (cause) {
@@ -894,6 +905,31 @@ function ScorePageContent() {
     "uxWs.cvScore.stage.summarizing",
   ].map((key) => t(key).replace(/…$/, ""));
 
+  const navigateAwayFromMatching = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.push("/dashboard/jobs");
+  };
+  const handleExitMatching = async () => {
+    if (leavingMatching) return;
+    const matchingRunId = urlAttemptId || result?.fitAttemptId;
+    if (!result || !matchingRunId) {
+      navigateAwayFromMatching();
+      return;
+    }
+    setLeavingMatching(true);
+    try {
+      const response = await systemFeedbackApi.matchingExitPrompt(matchingRunId);
+      if (response.data.shouldPrompt) {
+        setShowMatchingFeedback(true);
+        setLeavingMatching(false);
+        return;
+      }
+    } catch {
+      // Feedback collection is best-effort and never blocks leaving this page.
+    }
+    navigateAwayFromMatching();
+  };
+
   return (
     <UserDashboardShell>
       <main className="min-h-screen min-w-0 overflow-x-clip px-4 pb-16 pt-4 text-[#14244B] sm:px-6 md:px-8 md:py-8 lg:px-10 xl:px-12">
@@ -902,13 +938,8 @@ function ScorePageContent() {
           <div className="mb-6">
             <button
               type="button"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push("/dashboard/jobs");
-                }
-              }}
+              onClick={() => void handleExitMatching()}
+              disabled={leavingMatching}
               className="-ml-2 inline-flex h-9 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#607096] transition-colors hover:bg-[#F0F4FC] hover:text-[#204195]"
             >
               <span aria-hidden="true">←</span>
@@ -1277,6 +1308,18 @@ function ScorePageContent() {
           )}
         </div>
       </main>
+      <SystemFeedbackDialog
+        open={showMatchingFeedback}
+        onClose={() => {
+          setShowMatchingFeedback(false);
+          navigateAwayFromMatching();
+        }}
+        contexts={[{
+          contextType: "matching",
+          contextId: urlAttemptId || result?.fitAttemptId || undefined,
+          title: t("systemFeedback.matchingHeading"),
+        }]}
+      />
       <EntryWarningDialog
         decision={entryWarningOpen ? entry : null}
         lowFitPercent={entryPolicy.lowFitPercent}

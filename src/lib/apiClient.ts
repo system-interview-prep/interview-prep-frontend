@@ -143,6 +143,28 @@ export const userApi = {
   },
 };
 
+export type SystemFeedbackPayload = {
+  contextType: 'matching' | 'interview' | 'practice_progress' | 'general';
+  contextId?: string;
+  idempotencyKey: string;
+  rating?: 'helpful' | 'not_helpful';
+  category?: string;
+  comment?: string;
+  contextSnapshot?: { source?: string; feature?: string; version?: string };
+};
+
+export const systemFeedbackApi = {
+  submit: (data: SystemFeedbackPayload) => apiClient.post('/feedback', data),
+  matchingExitPrompt: (matchingRunId: string) =>
+    apiClient.post<{ shouldPrompt: boolean }>(
+      '/feedback/prompts/matching-exit', { matchingRunId }, { timeout: 1500 },
+    ),
+  interviewCompletePrompt: (interviewSessionId: string, matchingRunId?: string) =>
+    apiClient.post<{ shouldPrompt: boolean; includeMatching: boolean }>(
+      '/feedback/prompts/interview-complete', { interviewSessionId, matchingRunId },
+    ),
+};
+
 // ── Admin Portal API ──────────────────────────────────────────────────────────
 export type AdminOverviewData = {
   totalCandidates: number;

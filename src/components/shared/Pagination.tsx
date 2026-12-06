@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { fmt } from "@/i18n/format";
 import { cn } from "@/utils";
@@ -23,6 +23,7 @@ export function Pagination({
   pageSize,
   total,
   onPageChange,
+  showBoundaryControls = false,
   className,
 }: {
   /** 1-based. */
@@ -30,6 +31,7 @@ export function Pagination({
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  showBoundaryControls?: boolean;
   className?: string;
 }) {
   const { t } = useLanguage();
@@ -45,6 +47,18 @@ export function Pagination({
         {fmt(t("pagination.showing"), { from, to, total })}
       </p>
       <div className="flex items-center gap-1">
+        {showBoundaryControls && (
+          <button
+            type="button"
+            onClick={() => onPageChange(1)}
+            disabled={page <= 1}
+            aria-label={t("pagination.first")}
+            className={cn(button, "gap-1 text-[#14244B] hover:bg-[#F0F4FC] disabled:cursor-not-allowed disabled:opacity-35")}
+          >
+            <ChevronsLeft className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("pagination.first")}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onPageChange(page - 1)}
@@ -81,6 +95,18 @@ export function Pagination({
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
+        {showBoundaryControls && (
+          <button
+            type="button"
+            onClick={() => onPageChange(pages)}
+            disabled={page >= pages}
+            aria-label={t("pagination.last")}
+            className={cn(button, "gap-1 text-[#14244B] hover:bg-[#F0F4FC] disabled:cursor-not-allowed disabled:opacity-35")}
+          >
+            <span className="hidden sm:inline">{t("pagination.last")}</span>
+            <ChevronsRight className="size-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </nav>
   );
