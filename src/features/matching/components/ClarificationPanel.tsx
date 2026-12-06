@@ -47,6 +47,7 @@ export function ClarificationPanel({
 }: ClarificationPanelProps) {
   const { t } = useLanguage();
   const [localAnswers, setLocalAnswers] = useState<Record<string, string>>({});
+  const [confirmShortAnswers, setConfirmShortAnswers] = useState(false);
   const answers = controlledAnswers ?? localAnswers;
 
   if (loading) {
@@ -97,6 +98,16 @@ export function ClarificationPanel({
 
   const submitAnswers = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting || readyAnswers.length === 0) return;
+    if (readyAnswers.some(({ answerText }) => answerText.trim().length < 30)) {
+      setConfirmShortAnswers(true);
+      return;
+    }
+    onSubmit?.(readyAnswers);
+  };
+
+  const confirmSubmit = () => {
+    setConfirmShortAnswers(false);
     if (!submitting && readyAnswers.length > 0) onSubmit?.(readyAnswers);
   };
 
@@ -190,6 +201,41 @@ export function ClarificationPanel({
           </button>
         </div>
       </form>
+
+      {confirmShortAnswers ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14244B]/40 p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="clarification-short-answer-title"
+            aria-describedby="clarification-short-answer-description"
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h4 id="clarification-short-answer-title" className="text-base font-semibold text-[#14244B]">
+              {t("fit.clar.shortAnswerTitle")}
+            </h4>
+            <p id="clarification-short-answer-description" className="mt-2 text-sm leading-6 text-[#607096]">
+              {t("fit.clar.shortAnswerHint")}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmShortAnswers(false)}
+                className="inline-flex h-10 items-center justify-center rounded-full px-4 text-sm font-semibold text-[#14244B] ring-1 ring-[#DCE4F3] hover:bg-[#F8FAFC]"
+              >
+                {t("fit.clar.shortAnswerEdit")}
+              </button>
+              <button
+                type="button"
+                onClick={confirmSubmit}
+                className="inline-flex h-10 items-center justify-center rounded-full bg-[#204195] px-4 text-sm font-semibold text-white hover:bg-[#183275]"
+              >
+                {t("fit.clar.shortAnswerContinue")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
