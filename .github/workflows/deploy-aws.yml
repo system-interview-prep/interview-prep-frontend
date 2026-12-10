@@ -74,6 +74,9 @@ jobs:
       NEXT_PUBLIC_SOCKET_URL: ${{ vars.NEXT_PUBLIC_SOCKET_URL || vars.NEXT_PUBLIC_API_URL }}
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
       NEXT_PUBLIC_RAG_API_URL: ${{ vars.NEXT_PUBLIC_RAG_API_URL }}
+      # Camera presentation feedback. Unset or "" leaves it off, as the code
+      # defaults; "1" needs INTERVIEW_VISION_ENABLED=1 on the backend too.
+      NEXT_PUBLIC_INTERVIEW_VISION_ENABLED: ${{ vars.NEXT_PUBLIC_INTERVIEW_VISION_ENABLED }}
     steps:
       - name: Check configuration
         id: config
@@ -83,7 +86,7 @@ jobs:
           # Keep the first line of each value. A second line pasted into a
           # variable became a build argument of its own on 24/11/2026 and
           # replaced the API URL with http://localhost:5000 in the live site.
-          for name in NEXT_PUBLIC_API_URL NEXT_PUBLIC_SOCKET_URL NEXT_PUBLIC_GOOGLE_CLIENT_ID NEXT_PUBLIC_RAG_API_URL; do
+          for name in NEXT_PUBLIC_API_URL NEXT_PUBLIC_SOCKET_URL NEXT_PUBLIC_GOOGLE_CLIENT_ID NEXT_PUBLIC_RAG_API_URL NEXT_PUBLIC_INTERVIEW_VISION_ENABLED; do
             value="${!name}"
             first="$(printf '%s' "$value" | tr -d '\r' | sed -n '1p' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
             if [ "$first" != "$value" ]; then
@@ -151,6 +154,7 @@ jobs:
             NEXT_PUBLIC_SOCKET_URL=${{ steps.config.outputs.NEXT_PUBLIC_SOCKET_URL }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ steps.config.outputs.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
             NEXT_PUBLIC_RAG_API_URL=${{ steps.config.outputs.NEXT_PUBLIC_RAG_API_URL }}
+            NEXT_PUBLIC_INTERVIEW_VISION_ENABLED=${{ steps.config.outputs.NEXT_PUBLIC_INTERVIEW_VISION_ENABLED }}
           cache-from: type=gha,scope=frontend-prod
           cache-to: type=gha,mode=max,scope=frontend-prod
 
