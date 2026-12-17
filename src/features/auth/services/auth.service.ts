@@ -1,5 +1,6 @@
 import type { AuthProfile, AuthResponse } from "../types/auth.types";
 import { useUserStore } from "@/store/user.store";
+import { hasQuestionBankRole, isFullAdmin } from "@/features/admin/access";
 
 export type { AuthProfile, AuthResponse };
 
@@ -118,7 +119,7 @@ export const LOGOUT_STORAGE_KEYS = [
  * `role` cookie is written by the client and is not a security boundary;
  * every /admin/* API call is checked server-side.
  */
-export function setAuthCookies(role: "admin" | "user"): void {
+export function setAuthCookies(role: AuthPortal): void {
   if (typeof document === "undefined") return;
   document.cookie = `${SESSION_HINT_COOKIE}=1; Path=/; SameSite=Lax; Max-Age=604800`;
   document.cookie = `role=${role}; Path=/; SameSite=Lax; Max-Age=604800`;
@@ -149,6 +150,19 @@ export const INTERNAL_ROLES = new Set([
   "DATA_CURATOR",
 ]);
 
+/**
+ * Which console a session belongs to. The `role` cookie carries this so
+ * middleware.ts can keep an interview expert in /expert and a full admin in
+ * /admin instead of ever rendering the candidate app for them.
+ */
+export type AuthPortal = "admin" | "expert" | "user";
+
+export function authPortalFor(roles: readonly string[] | null | undefined): AuthPortal {
+  if (isFullAdmin(roles)) return "admin";
+  if (hasQuestionBankRole(roles)) return "expert";
+  return (roles ?? []).some((role) => INTERNAL_ROLES.has(role.toUpperCase())) ? "admin" : "user";
+}
+
 export function completeAuthSession(
   data: AuthResponse,
   expectedRole?: "ADMIN" | "USER"
@@ -171,7 +185,7 @@ export function completeAuthSession(
   // Persist the token once, and the routing hints
   if (typeof window !== "undefined") {
     localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    setAuthCookies(isAdmin ? "admin" : "user");
+    setAuthCookies(authPortalFor(data.user.roles));
     writeAuthProfile({
       email: data.user.email,
       name: data.user.name,
