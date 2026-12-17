@@ -11,7 +11,7 @@ import type { InterviewRuntimeSession } from "@features/interview/services/inter
 import { Pagination } from "@components/shared/Pagination";
 import { JobInterviewCvModal } from "@features/user-dashboard/components/JobInterviewCvModal";
 import type { GapItem, JobReadiness, PracticeProgress, ProgressSession, RoomName, RoundReadiness } from "../services/progress.service";
-import { fill, longDate, percent, shortDate, trendLabel } from "../utils/progressFormat";
+import { fill, jobDisplayName, longDate, percent, shortDate, trendLabel } from "../utils/progressFormat";
 import { usePaged } from "../utils/usePaged";
 import { adviceRoundOf, dueOf, readyCountOf, recentRecords, ROUND_READY_LEVEL, skillStats } from "../utils/progressModel";
 import {
@@ -100,6 +100,11 @@ export function ProgressV3({
   onRetryRuntimeSessions?: () => void;
 }) {
   const { t } = useLanguage();
+  // Label for a job whose profile carries no title. Spelt out inline here
+  // rather than through jobDisplayName(): React Compiler cannot see into an
+  // imported call, so passing a readiness row's field to one makes it drop the
+  // `job` memo below ("dependency may be modified later").
+  const untitledJob = t("practiceProgress.v3.job.untitled");
   const [room, setRoom] = useState<RoomName>(() => defaultRoom(progress));
   const hasRoomSplit = Boolean(progress.rooms);
   const allRoomCounts = roomCounts(progress);
@@ -183,7 +188,7 @@ export function ProgressV3({
           <label className="flex w-full flex-col gap-1 text-sm font-semibold text-[#4A505C] sm:w-auto">
             {t("practiceProgress.v3.job.target")}
             <select className="h-11 w-full min-w-0 rounded-xl border border-[#DCE4F3] bg-white px-3 text-[15px] font-semibold text-[#14244B] sm:w-72" value={selectedReadiness?.jobId ?? ""} onChange={(event) => setLegacyJobId(event.target.value)}>
-              {jobs.map((choice) => <option key={choice.jobId} value={choice.jobId}>{choice.jobTitle ?? choice.jobId}</option>)}
+              {jobs.map((choice) => <option key={choice.jobId} value={choice.jobId}>{choice.jobTitle?.trim() || untitledJob}</option>)}
             </select>
           </label>
         ) : null}
@@ -227,6 +232,7 @@ export function ProgressV3({
         <FirstPracticeCard
           job={chosenProfile}
           jobId={job.jobId}
+          jobTitle={job.jobTitle}
           dueGap={primaryDueGap}
           onStart={(args) => setSelectedPractice(args)}
         />
@@ -250,7 +256,7 @@ export function ProgressV3({
               onPractice={(args) => setSelectedPractice(args)}
             />
             <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">
-              <DueList gaps={dueGaps.slice(primaryDueGap ? 1 : 0)} jobId={job.jobId} jobTitle={job.jobTitle ?? job.jobId} onStart={(args) => setSelectedPractice(args)} />
+              <DueList gaps={dueGaps.slice(primaryDueGap ? 1 : 0)} jobId={job.jobId} jobTitle={chosenProfile?.title?.trim() || job.jobTitle?.trim() || untitledJob} onStart={(args) => setSelectedPractice(args)} />
               <RecordsList progress={data} jobId={job.jobId} />
             </aside>
           </div>
@@ -506,7 +512,7 @@ function TodayCard({ progress, job, dueGap, onStart }: { progress: PracticeProgr
         <h2 id="v3-today" className="text-[22px] font-semibold leading-snug">{title}</h2>
         <p className="text-base text-[#2A2F38]">{why}</p>
       </div>
-      <button type="button" onClick={() => onStart({ id: job.jobId, title: job.jobTitle ?? job.jobId, ...(reask ? { reaskConceptId: reask.conceptId, reaskQuestionVersionId: reask.questionVersionId ?? undefined } : {}) })} className={cn(darkButton, "flex-[1_1_240px]")}>
+      <button type="button" onClick={() => onStart({ id: job.jobId, title: jobDisplayName(t("practiceProgress.v3.job.untitled"), job.jobTitle), ...(reask ? { reaskConceptId: reask.conceptId, reaskQuestionVersionId: reask.questionVersionId ?? undefined } : {}) })} className={cn(darkButton, "flex-[1_1_240px]")}>
         <Play className="size-4" aria-hidden="true" />
         {dueGap ? t("practiceProgress.v3.today.repeatCta") : t("practiceProgress.v3.today.cta")}
       </button>
@@ -514,10 +520,10 @@ function TodayCard({ progress, job, dueGap, onStart }: { progress: PracticeProgr
   );
 }
 
-function FirstPracticeCard({ job, jobId, dueGap, onStart }: { job: JobProfile | null; jobId: string; dueGap: GapItem | null; onStart: (args: { id: string; title: string; reaskConceptId?: string; reaskQuestionVersionId?: string }) => void }) {
+function FirstPracticeCard({ job, jobId, jobTitle, dueGap, onStart }: { job: JobProfile | null; jobId: string; jobTitle: string | null | undefined; dueGap: GapItem | null; onStart: (args: { id: string; title: string; reaskConceptId?: string; reaskQuestionVersionId?: string }) => void }) {
   const { t } = useLanguage();
   const requirement = job?.keywords?.find((item) => item.trim()) || job?.primaryTaxonomy?.label || job?.title || t("practiceProgress.v3.today.firstFallback");
-  const name = job?.title ?? jobId;
+  const name = jobDisplayName(t("practiceProgress.v3.job.untitled"), job?.title, jobTitle);
   return (
     <section className={cn(card, "flex flex-wrap items-center gap-x-6 gap-y-4 border-[#CFDCF5] border-l-4 border-l-[#204195] bg-[#F7F9FE]")}>
       <div className="min-w-0 flex-[999_1_380px] space-y-2">
@@ -795,7 +801,7 @@ function TopicRow({
               <p className="text-[17px] text-[#2A2F38]">{ladderRule(round, t)}</p>
               {round.atRisk && <p className="text-base text-[#9C3D08]">{t("practiceProgress.v3.topics.riskNote")}</p>}
             </div>
-            <button type="button" onClick={() => onPractice({ id: job.jobId, title: job.jobTitle ?? job.jobId })} className={lightButton}>
+            <button type="button" onClick={() => onPractice({ id: job.jobId, title: jobDisplayName(t("practiceProgress.v3.job.untitled"), job.jobTitle) })} className={lightButton}>
               {t("practiceProgress.v3.topics.practise")}
             </button>
           </div>
