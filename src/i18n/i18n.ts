@@ -3910,8 +3910,8 @@ const vi: Dict = {
     "Chào mừng bạn đến với buổi phỏng vấn Senior Product Design. Để bắt đầu, bạn hãy kể về một lần bạn phải xoay trục chiến lược sản phẩm dựa trên dữ liệu người dùng. Tác nhân là gì và bạn đã quản lý quá trình chuyển đổi như thế nào?",
   "interview.candidatePill": "Ứng viên",
   "landing.badge": "Trí tuệ biên tập ứng dụng AI",
-  "landing.hero.titleA": "Làm chủ nghệ thuật của",
-  "landing.hero.titleB": "buổi phỏng vấn hiện đại.",
+  "landing.hero.titleA": "Làm chủ nghệ thuật",
+  "landing.hero.titleB": "phỏng vấn hiện đại.",
   "landing.hero.subtitle":
     "Luyện tập với INTERVIA AI. Mô phỏng phỏng vấn chân thực qua Chat, Voice và Video để nâng cao hiệu suất với phản hồi tức thì.",
   "landing.hero.ctaPrimary": "Bắt đầu phiên miễn phí",
