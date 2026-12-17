@@ -6,6 +6,25 @@ export function fill(template: string, vars: Record<string, string | number>): s
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
 }
 
+/** A bare UUID, the shape of every jobId Core hands back. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The first name fit to put in a sentence. A job the candidate practised but
+ * whose profile is gone (or not loaded yet) has no title, and falling back to
+ * its id printed raw UUIDs in the UI, e.g. "Bắt đầu với 9255200e-90a0-…".
+ */
+export function jobDisplayName(
+  fallback: string,
+  ...candidates: readonly (string | null | undefined)[]
+): string {
+  for (const candidate of candidates) {
+    const name = candidate?.trim();
+    if (name && !UUID.test(name)) return name;
+  }
+  return fallback;
+}
+
 /** "19/10" (vi) or "10/19" (en), the same in every runtime. */
 export function shortDate(iso: string, locale: string): string {
   const date = new Date(iso);

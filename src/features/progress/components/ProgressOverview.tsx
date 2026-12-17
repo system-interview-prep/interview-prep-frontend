@@ -15,7 +15,7 @@ import type {
   TimelineEntry,
   TimelineRecord,
 } from "../services/progress.service";
-import { fill, shortDate, tierLabel } from "../utils/progressFormat";
+import { fill, jobDisplayName, shortDate, tierLabel } from "../utils/progressFormat";
 import {
   adviceRoundOf,
   dueOf,
@@ -121,7 +121,7 @@ export function ReadyHeadline({ job }: { job: JobReadiness }) {
   const ticks = top <= 5 ? Array.from({ length: top + 1 }, (_, i) => i) : [0, top];
   return (
     <section className={cn(panel, "flex-[3_1_460px]")}>
-      <p className="text-xs font-bold text-[#607096]">{fill(t("practiceProgress.headline.for"), { job: job.jobTitle ?? job.jobId })}</p>
+      <p className="text-xs font-bold text-[#607096]">{fill(t("practiceProgress.headline.for"), { job: jobDisplayName(t("practiceProgress.v3.job.untitled"), job.jobTitle) })}</p>
       <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
         <span className="font-display text-4xl font-extrabold leading-none tabular-nums text-[#14244B] sm:text-[44px]">
           {ready}/{total}
