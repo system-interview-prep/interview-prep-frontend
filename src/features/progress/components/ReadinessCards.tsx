@@ -24,7 +24,7 @@ import {
   type Trend,
   type Win,
 } from "../services/progress.service";
-import { fill, shortDate } from "../utils/progressFormat";
+import { fill, jobDisplayName, shortDate } from "../utils/progressFormat";
 import { lastResumeFor, practiceHref } from "../utils/progressModel";
 
 /*
@@ -84,7 +84,7 @@ export function RoundsCard({
   return (
     <section className="min-w-0 rounded-2xl border border-[#DCE4F3] bg-white p-5 sm:p-6 [overflow-wrap:anywhere]">
       <h2 className="font-display text-lg font-bold text-[#14244B]">{t("practiceProgress.rounds.title")}</h2>
-      <p className="mt-1 text-sm font-bold text-[#14244B]">{job.jobTitle ?? job.jobId}</p>
+      <p className="mt-1 text-sm font-bold text-[#14244B]">{jobDisplayName(t("practiceProgress.v3.job.untitled"), job.jobTitle)}</p>
       <div className="mt-2 flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EAEFF8]" aria-hidden="true">
           <div className="h-2 rounded-full bg-[#287A4B]" style={{ width: `${Math.round((ready / Math.max(1, job.rounds.length)) * 100)}%` }} />
@@ -480,7 +480,7 @@ function RealInterviewDialog({
             >
               {jobs.map((job) => (
                 <option key={job.jobId} value={job.jobId}>
-                  {job.jobTitle ?? job.jobId}
+                  {jobDisplayName(t("practiceProgress.v3.job.untitled"), job.jobTitle)}
                 </option>
               ))}
               <option value="">{t("practiceProgress.real.positionOther")}</option>

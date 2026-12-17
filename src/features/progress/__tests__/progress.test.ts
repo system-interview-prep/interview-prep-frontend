@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupByArea, uniqueLabels } from "../components/ProgressPage";
-import { fill, milestoneText, percent, trendTone } from "../utils/progressFormat";
+import { fill, jobDisplayName, milestoneText, percent, trendTone } from "../utils/progressFormat";
 import { progressVi } from "@/i18n/dicts/progress.dict";
 
 const t = (key: string) => progressVi[key] ?? key;
@@ -335,5 +335,29 @@ describe("progress page v2: ladder, week, records, timeline (research 24/10)", (
       "Kỷ lục: Lần đầu kể kinh nghiệm đủ bối cảnh, việc, hành động, kết quả",
       "Lần đầu ở mức Thử thách, điểm thấp hơn là bình thường",
     ]);
+  });
+});
+
+describe("jobDisplayName", () => {
+  const untitled = "công việc này";
+
+  it("takes the first real name in the chain", () => {
+    expect(jobDisplayName(untitled, "Backend Engineer", "Fallback title")).toBe("Backend Engineer");
+    expect(jobDisplayName(untitled, null, "Fallback title")).toBe("Fallback title");
+  });
+
+  it("never prints a jobId, the bug behind \"Bắt đầu với 9255200e-…\"", () => {
+    expect(jobDisplayName(untitled, "9255200e-90a0-4540-86eb-23693c587a51")).toBe(untitled);
+    expect(jobDisplayName(untitled, "9255200E-90A0-4540-86EB-23693C587A51")).toBe(untitled);
+    expect(jobDisplayName(untitled, undefined, null, "")).toBe(untitled);
+    expect(jobDisplayName(untitled, "   ")).toBe(untitled);
+  });
+
+  it("keeps a title that merely contains an id-like word", () => {
+    expect(jobDisplayName(untitled, "Job 9255200e-90a0 team")).toBe("Job 9255200e-90a0 team");
+  });
+
+  it("trims what it returns", () => {
+    expect(jobDisplayName(untitled, "  Data Analyst  ")).toBe("Data Analyst");
   });
 });
