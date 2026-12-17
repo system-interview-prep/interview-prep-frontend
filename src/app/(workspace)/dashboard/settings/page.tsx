@@ -634,9 +634,6 @@ export default function SettingsPage() {
                       {t("settings.page.notify.title")}
                     </h2>
                     <p className="mt-1 text-sm text-[#607096]">{t("settings.page.notify.subtitle")}</p>
-                    <p className="mt-2 inline-flex rounded-full bg-[#FFF8E6] px-3 py-1 text-xs font-semibold text-[#8A5A00]">
-                      {t("settings.page.notify.inactive")}
-                    </p>
                   </div>
 
                   {/* List of Notification Toggles */}
